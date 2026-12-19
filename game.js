@@ -1137,7 +1137,7 @@ function drawAlly(c, a, tt) {
     const col = e.kind === "asteroid" ? "#b9ad9c" : e.kind === "boss" ? "#ff7bd5" : "#ffb347";
     burst(run2, e.x, e.y, col, big ? 26 : 12, big ? 220 : 150, big ? 0.8 : 0.5, big ? 5 : 3.5);
     run2.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.35, max: 0.35, size: e.r * (big ? 3 : 2.2), color: "#fff1c9", kind: "ring" });
-    run2.shake = Math.min(14, run2.shake + (e.kind === "boss" ? 14 : big ? 6 : 2.5));
+    run2.shake = Math.max(run2.shake, e.kind === "boss" ? 9 : (e.kind === "turret" && e.hardpoint) ? 7 : big ? 2 : 0.8);
     run2.score += e.score * diffOf().reward;
     if (e.kind !== "asteroid" && e.kind !== "turret") run2.st.enemiesKilled++;
     if (e.kind === "boss") run2.st.bossesDefeated++;
@@ -1475,6 +1475,47 @@ function drawAlly(c, a, tt) {
     radioMsg(run2, "KESTREL-7", "Beacon received — emergency rescue inbound! Hang on!", "#4de3ff", 3.2);
     sfx("triangle", 500, 1500, 0.4, 0.09);
   };
+  const DEATH_DUR = 2.6;
+  const deathPush = (run2, p) => { if (run2.parts.length < 120) run2.parts.push(p); };
+  const deathBurst = (run2, stage) => {
+    const x = run2.px, y = run2.py;
+    const big = stage === 0 || stage === 4;
+    const n = big ? 34 : 18;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, s = rnd(40, big ? 300 : 200);
+      deathPush(run2, { x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(0.5, big ? 1.2 : 0.8), max: 1.2, size: rnd(2, big ? 7 : 5), color: ["#fff1c9", "#ffb347", "#ff6a3d", "#ff4d6d"][i % 4], kind: Math.random() < 0.35 ? "spark" : "dot" });
+    }
+    deathPush(run2, { x, y, vx: 0, vy: 0, life: 0.55, max: 0.55, size: big ? 120 : 70, color: "#ffe2a8", kind: "ring" });
+    deathPush(run2, { x, y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: big ? 70 : 40, color: "#ffffff", kind: "ring" });
+    run2.shake = Math.max(run2.shake, big ? 10 : 7);
+    sfx("boom", big ? 900 : 600, 50, big ? 0.9 : 0.45, big ? 0.3 : 0.18);
+    if (stage === 0 || stage === 2 || stage === 4) {
+      for (let k = 0; k < (stage === 4 ? 5 : 3); k++) {
+        if (run2.debris.length >= 14) break;
+        const a = Math.random() * TAU, s = rnd(70, 210);
+        run2.debris.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, rot: Math.random() * TAU, vr: rnd(-7, 7), size: rnd(5, 11), life: rnd(1.4, 2.2) });
+      }
+    }
+  };
+  const updateDeath = (run2, rdt) => {
+    run2.deathT += rdt;
+    const t = run2.deathT;
+    const marks = [0.3, 0.62, 0.95, 1.3];
+    while (run2.deathStage < marks.length && t >= marks[run2.deathStage]) { run2.deathStage++; deathBurst(run2, run2.deathStage); }
+    for (const d of run2.debris) {
+      d.life -= rdt;
+      d.x += d.vx * rdt; d.y += d.vy * rdt;
+      d.vx *= 1 - rdt * 0.9; d.vy *= 1 - rdt * 0.9;
+      d.rot += d.vr * rdt;
+      if (Math.random() < 0.5) deathPush(run2, { x: d.x, y: d.y, vx: rnd(-15, 15), vy: rnd(-15, 15), life: 0.35, max: 0.35, size: rnd(1.5, 3), color: Math.random() < 0.5 ? "#ff9a3c" : "#8a8f9e", kind: "dot" });
+    }
+    run2.debris = run2.debris.filter((d) => d.life > 0);
+    if (t >= DEATH_DUR && !run2.deathDone) {
+      run2.deathDone = true;
+      run2.dying = false;
+      endRun(run2);
+    }
+  };
   const hurtPlayer = (run2, dmg) => {
     if (run2.inv > 0 || run2.dead) return;
     dmg = Math.max(1, Math.round(dmg * diffOf().dmg));
@@ -1508,17 +1549,23 @@ function drawAlly(c, a, tt) {
     maybeRescue(run2, hadShield && run2.shield <= 0);
     run2.inv = 0.9;
     run2.regenDelay = 5.0;
-    run2.shake = Math.min(16, run2.shake + 9);
+    run2.shake = Math.max(run2.shake, d > 0 ? 7 : 3.5);
     burst(run2, run2.px, run2.py, "#ff4d6d", 14, 160, 0.4, 3);
     sfx("boom", 500, 90, 0.35, 0.2);
     if (run2.hull <= 0) {
       run2.hull = 0;
       run2.dead = true;
+      run2.dying = true;
+      run2.deathT = 0;
+      run2.deathStage = 0;
+      run2.debris = [];
+      run2.drag = null;
       burst(run2, run2.px, run2.py, "#ffb347", 50, 280, 1.2, 6);
       run2.parts.push({ x: run2.px, y: run2.py, vx: 0, vy: 0, life: 0.6, max: 0.6, size: 90, color: "#ffffff", kind: "ring" });
-      run2.shake = 18;
+      run2.shake = Math.max(run2.shake, 10);
       sfx("boom", 1200, 40, 1.3, 0.4);
-      endRun(run2);
+      deathBurst(run2, 0);
+      // Game Over is shown after the ~2.6s death animation (see updateDeath).
     }
   };
   const beamLine = (run2, tl, dmg, r) => {
@@ -1527,7 +1574,7 @@ function drawAlly(c, a, tt) {
       if (bx < -20 || bx > run2.w + 20 || by > run2.h + 20 || by < -20) break;
       run2.eshots.push({ x: bx, y: by, vx: Math.cos(tl.ang) * 230 * diffOf().shot, vy: Math.sin(tl.ang) * 230 * diffOf().shot, r: 6, dmg: dmg });
     }
-    run2.shake = Math.min(14, run2.shake + 6);
+    run2.shake = Math.max(run2.shake, 3);
     sfx("sawtooth", 600, 80, 0.4, 0.14);
   };
   const updateTeles = (run2, dt) => {
@@ -1951,6 +1998,7 @@ function drawAlly(c, a, tt) {
     }
   };
   const fireWeapons = (run2, dt) => {
+    if (run2.dying) return;
     const rateMul = rateMulOf(run2);
 
     run2.fireCd -= dt;
@@ -2064,7 +2112,7 @@ function drawAlly(c, a, tt) {
             }
           }
         }
-        run2.shake = Math.min(12, run2.shake + 3);
+        run2.shake = Math.max(run2.shake, 1.2);
         sfx("sawtooth", 1800, 200, 0.3, 0.07);
       }
     }
@@ -2107,7 +2155,7 @@ function drawAlly(c, a, tt) {
         const dmg = 30 * (1 + (l >= 3 ? 0.5 : 0) + (l >= 5 ? 0.6 : 0)) * run2.blastMul;
         for (const e of run2.enemies) if (e.hp > 0 && dist2(run2.px, run2.py, e.x, e.y) < (R + e.r) * (R + e.r)) damageEnemy(run2, e, dmg * (1 + 0.08 * tsum("fire", "fire2", "fire3")), false);
         run2.eshots = run2.eshots.filter((s) => dist2(run2.px, run2.py, s.x, s.y) > R * R);
-        run2.shake = Math.min(12, run2.shake + 5);
+        run2.shake = Math.max(run2.shake, 1.8);
         sfx("sine", 120, 900, 0.45, 0.12);
       }
     }
@@ -2200,8 +2248,8 @@ function drawAlly(c, a, tt) {
     if (run2.keys["arrowright"] || run2.keys["d"]) kx += 1;
     if (run2.keys["arrowup"] || run2.keys["w"]) ky -= 1;
     if (run2.keys["arrowdown"] || run2.keys["s"]) ky += 1;
-    run2.px += kx * spd * dt;
-    run2.py += ky * spd * dt;
+    if (!run2.dying) run2.px += kx * spd * dt;
+    if (!run2.dying) run2.py += ky * spd * dt;
     if (run2.mutator === "ion" && run2.graceT <= 0) {
       run2.drift = Math.sin(run2.t * 0.7) * 55;
       run2.px += run2.drift * dt;
@@ -3165,13 +3213,22 @@ function drawAlly(c, a, tt) {
       run2.px = clamp(run2.px, 16, run2.w - 16);
       run2.py = clamp(run2.py, 60, run2.h - 30);
     }
-    if (!run2.dead && !(run2.inv > 0 && Math.floor(tt * 18) % 2 === 0)) {
+    if ((!run2.dead || (run2.dying && run2.deathT < 1.35)) && !(run2.inv > 0 && !run2.dying && Math.floor(tt * 18) % 2 === 0)) {
       c.strokeStyle = "rgba(120,220,255,0.35)";
       c.lineWidth = 1;
       c.beginPath();
       c.arc(run2.px, run2.py, 30, 0, TAU);
       c.stroke();
-      drawShip(c, run2.ship, run2.px, run2.py, 1.2, tt, true);
+      if (run2.dying) {
+        // ship breaks apart: flickers, spins and shrinks as fragments fly off
+        c.save();
+        c.globalAlpha = clamp(1 - run2.deathT / 1.35, 0, 1) * (Math.floor(run2.deathT * 24) % 3 === 0 ? 0.55 : 1);
+        c.translate(run2.px, run2.py);
+        c.rotate(run2.deathT * 2.4);
+        c.translate(-run2.px, -run2.py);
+        drawShip(c, run2.ship, run2.px, run2.py, 1.2 * (1 - 0.35 * clamp(run2.deathT / 1.35, 0, 1)), tt, false);
+        c.restore();
+      } else drawShip(c, run2.ship, run2.px, run2.py, 1.2, tt, true);
       if (run2.kestrelBarrier > 0) { c.strokeStyle = "rgba(77,227,255,0.75)"; c.lineWidth = 2.5; c.setLineDash([8, 4]); c.beginPath(); c.arc(run2.px, run2.py, 44, -tt * 1.5, -tt * 1.5 + TAU); c.stroke(); c.setLineDash([]); }
       if (run2.pu.aegis > 0) { c.strokeStyle = "rgba(77,227,255,0.9)"; c.lineWidth = 3; c.beginPath(); c.arc(run2.px, run2.py, 36, 0, TAU); c.stroke(); c.fillStyle = "rgba(77,227,255,0.12)"; c.beginPath(); c.arc(run2.px, run2.py, 36, 0, TAU); c.fill(); }
       if (run2.pu.overdrive > 0) { c.strokeStyle = "rgba(255,210,63,0.8)"; c.lineWidth = 2; c.beginPath(); c.arc(run2.px, run2.py, 33 + Math.sin(tt * 20) * 2, 0, TAU); c.stroke(); }
@@ -3379,6 +3436,31 @@ function drawAlly(c, a, tt) {
       c.fillText(run2.bannerSub, w / 2, by + 19);
       c.globalAlpha = 1;
     }
+    if (run2.debris && run2.debris.length) {
+      for (const d of run2.debris) {
+        c.save();
+        c.globalAlpha = clamp(d.life / 0.6, 0, 1);
+        c.translate(d.x, d.y);
+        c.rotate(d.rot);
+        c.fillStyle = "#6f7c99"; c.strokeStyle = "#c9d6f2"; c.lineWidth = 1.2;
+        poly(c, [-d.size, -d.size * 0.5, d.size * 0.8, -d.size * 0.7, d.size, d.size * 0.6, -d.size * 0.6, d.size * 0.8]);
+        c.fill(); c.stroke();
+        c.fillStyle = "#ff9a3c"; c.fillRect(-d.size * 0.3, -d.size * 0.2, d.size * 0.5, d.size * 0.35);
+        c.restore();
+      }
+    }
+    if (run2.dying || (run2.deathDone && mode !== "play")) {
+      const ft = run2.dying ? run2.deathT : DEATH_DUR;
+      // early red flash + smooth dark fade over the final ~1.2s
+      const flash = clamp(1 - ft / 0.25, 0, 1) * 0.45;
+      if (flash > 0) { c.fillStyle = "rgba(255,120,90," + flash.toFixed(3) + ")"; c.fillRect(0, 0, w, h); }
+      const fade = clamp((ft - (DEATH_DUR - 1.2)) / 1.2, 0, 1);
+      if (fade > 0) {
+        const f = fade * fade * (3 - 2 * fade);
+        c.fillStyle = "rgba(2,3,10," + (0.92 * f).toFixed(3) + ")";
+        c.fillRect(0, 0, w, h);
+      }
+    }
     if (run2.t < 6 && run2.wave === 1) {
       c.globalAlpha = clamp(6 - run2.t, 0, 1) * 0.85;
       c.textAlign = "center";
@@ -3409,7 +3491,14 @@ function drawAlly(c, a, tt) {
       if (!c) return;
       const run2 = run;
       const m = mode;
-      if (run2 && m === "play") update(run2, dt);
+      if (run2 && m === "play") {
+        if (run2.dying) {
+          const k = clamp(run2.deathT / DEATH_DUR, 0, 1);
+          const scale = run2.deathT < 0.12 ? 0.08 : 0.35 + 0.15 * k;
+          update(run2, dt * scale);
+          updateDeath(run2, dt);
+        } else update(run2, dt);
+      }
       const inRun = m === "play" || m === "draft" || m === "pause" || m === "over";
       render(c, inRun ? run2 : null, w, h, attrT, m === "splash" ? "splash" : (m === "hangar" || m === "tech" || m === "stats"));
     };
@@ -3426,7 +3515,7 @@ function drawAlly(c, a, tt) {
   const onDown = (e) => {
     ensureAudio();
     const run2 = run;
-    if (!run2 || mode !== "play") return;
+    if (!run2 || mode !== "play" || run2.dying) return;
     e.preventDefault();
     try {
       e.currentTarget.setPointerCapture(pid(e));
