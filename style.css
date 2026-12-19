@@ -76,3 +76,6 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
 .btn.ready { border-color: #5dffc2; background: #123d2f; color: #b9ffe6; box-shadow: none; }
 .bank { text-align: center; border: 1px solid #2f8f6f; border-radius: 14px; padding: 10px; background: #10241d; }
 .bankv { font-size: 30px; font-weight: 700; color: #5dffc2; }
+.passives { margin: -4px 0 12px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pill { font-size: 12px; font-weight: 600; color: #ffe2a8; border: 1px solid #8a6a2a; background: #2a2212; border-radius: 999px; padding: 3px 9px; }
