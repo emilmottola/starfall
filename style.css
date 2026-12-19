@@ -79,3 +79,33 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
 .passives { margin: -4px 0 12px; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .pill { font-size: 12px; font-weight: 600; color: #ffe2a8; border: 1px solid #8a6a2a; background: #2a2212; border-radius: 999px; padding: 3px 9px; }
+
+.verbadge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; color: #9fe8ff; background: rgba(24,52,96,0.85); border: 1px solid #3c8ce7; border-radius: 999px; padding: 2px 9px; }
+.overlay.splash { background: rgba(4, 7, 20, 0.22); }
+.overlay.splash .inner { min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 24px; }
+.splash-hero { text-align: center; margin-top: 44px; }
+.splash-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2.2px; color: #7fd4ff; margin-bottom: 6px; }
+.splash-title { font-size: 36px; font-weight: 800; letter-spacing: 1.5px; color: #ffffff; text-shadow: 0 2px 18px rgba(77,227,255,0.45); line-height: 1.05; }
+.splash-sub { font-size: 13px; color: #b9cff5; margin-top: 8px; }
+.splash-foot { margin-top: auto; padding-top: 160px; }
+.currow { display: flex; gap: 10px; align-items: center; }
+.keybig { font-size: 16px; font-weight: 700; color: #ffd24c; white-space: nowrap; }
+.keycard { border-color: #9e7b24; background: #241d0e; }
+.keycard .statv { color: #ffd24c; }
+.stats.stats4 { grid-template-columns: repeat(2, 1fr); }
+.row.tiny-gap { gap: 8px; align-items: center; justify-content: flex-start; }
+.slot.clickable { cursor: pointer; text-align: left; color: inherit; font: inherit; transition: border-color 0.12s, background 0.12s; }
+.slot.clickable:active, .slot.clickable.active { border-color: #4de3ff; background: #16263b; }
+.pill.clickable { cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
+.pill.clickable.active { border-color: #4de3ff; background: #162c44; color: #c9f4ff; }
+.inspect { border-color: #4de3ff; background: #101b2e; margin: -4px 0 12px; }
+.inspecttitle { font-size: 14.5px; font-weight: 700; color: #9fe8ff; }
+.tier-block { margin-bottom: 14px; }
+.tier-gate { font-size: 11px; font-weight: 700; color: #ff9c7a; }
+.tier-gate.ok { color: #5dffc2; }
+.mb6 { margin-bottom: 6px; }
+.branch-list { border-left: 2px solid #2b3c5e; padding-left: 10px; }
+.reqline { font-size: 11px; color: #ffb085; margin-top: 3px; }
+.reqline.met { color: #75e6ba; }
+.tech.owned { border-color: #2f5b9e; }
+.buy.keybuy { white-space: pre-line; line-height: 1.25; }
