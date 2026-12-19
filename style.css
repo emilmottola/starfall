@@ -319,3 +319,14 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
   white-space: pre-line;
   text-align: center;
 }
+
+/* v0.6 */
+.btn.careerbtn { border-color: rgba(255,210,76,0.55); color: #ffe6a3; background: rgba(255,210,76,0.08); }
+.career-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.ctile { min-width: 0; padding: 9px 6px 8px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); text-align: center; }
+.ctile.hi { border-color: rgba(77,227,255,0.4); background: rgba(77,227,255,0.08); }
+.ctile-v { font-size: 19px; font-weight: 700; color: #ffffff; overflow-wrap: anywhere; }
+.ctile.hi .ctile-v { color: #8fe9ff; }
+.ctile-l { font-size: 10.5px; color: #a9b8d8; margin-top: 2px; line-height: 1.2; }
+.stats-screen .inner { max-width: 100%; overflow-x: hidden; }
+.card.refund { border-color: rgba(255,210,76,0.5); text-align: left; }
