@@ -330,3 +330,13 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
 .ctile-l { font-size: 10.5px; color: #a9b8d8; margin-top: 2px; line-height: 1.2; }
 .stats-screen .inner { max-width: 100%; overflow-x: hidden; }
 .card.refund { border-color: rgba(255,210,76,0.5); text-align: left; }
+
+/* v0.6 difficulty selector */
+.diffwrap { margin: 12px 0 4px; }
+.diffseg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); }
+.diffbtn { min-width: 0; padding: 9px 4px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: #b9c7e6; font: inherit; font-weight: 650; font-size: 14px; cursor: pointer; }
+.diffbtn.sel { background: rgba(77,227,255,0.16); border-color: rgba(77,227,255,0.6); color: #ffffff; }
+.diffbtn[data-diff="ace"].sel { background: rgba(255,93,115,0.18); border-color: rgba(255,93,115,0.65); }
+.diffbtn[data-diff="cadet"].sel { background: rgba(93,255,194,0.14); border-color: rgba(93,255,194,0.6); }
+.diffblurb { margin-top: 6px; text-align: center; line-height: 1.3; }
+.diffdone { margin-top: -4px; }
