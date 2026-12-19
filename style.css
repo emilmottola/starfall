@@ -59,3 +59,20 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
 .pip.on { background: #4c8dff; }
 .buy { width: auto; min-width: 78px; padding: 9px 12px; border-radius: 10px; font-size: 13px; color: #8b94a6; }
 .buy.can { border-color: #3a6df0; background: #3a6df0; color: #fff; }
+
+.scrapbig { font-size: 16px; font-weight: 700; color: #5dffc2; white-space: nowrap; }
+.scrapcard { border-color: #2f8f6f; background: #10241d; }
+.scrapcard .statv { color: #5dffc2; }
+.slots { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.slot { flex: 1 1 70px; min-width: 64px; border: 1px solid #3a4252; border-radius: 10px; padding: 5px 7px; background: #161b25; }
+.slot.empty { opacity: 0.55; border-style: dashed; }
+.slotlabel { font-size: 10px; color: #8b94a6; text-transform: uppercase; letter-spacing: 0.4px; }
+.slotval { font-size: 12px; font-weight: 650; line-height: 1.25; }
+.slotsline { text-align: center; padding: 2px 4px; }
+.shop { margin-top: 12px; border-color: #2f8f6f; }
+.shopgrid { display: flex; flex-direction: column; gap: 6px; }
+.btn.shopbtn { padding: 10px 12px; font-size: 14px; border-color: #2f8f6f; }
+.btn.warn { border-color: #c9922a; background: #3a2c10; }
+.btn.ready { border-color: #5dffc2; background: #123d2f; color: #b9ffe6; box-shadow: none; }
+.bank { text-align: center; border: 1px solid #2f8f6f; border-radius: 14px; padding: 10px; background: #10241d; }
+.bankv { font-size: 30px; font-weight: 700; color: #5dffc2; }
