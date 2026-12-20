@@ -818,8 +818,11 @@ function drawAlly(c, a, tt) {
   })();
   const measure = () => {
     const vv = window.visualViewport;
-    const vw = vv && vv.width > 0 ? vv.width : window.innerWidth;
-    const vh = vv && vv.height > 0 ? vv.height : window.innerHeight;
+    // Hub chrome: size to the play area under the shared top bar / freshness line,
+    // not the whole window. Falls back to the viewport on an unwrapped page.
+    const play = document.getElementById('game-play');
+    const vw = play && play.clientWidth > 0 ? play.clientWidth : (vv && vv.width > 0 ? vv.width : window.innerWidth);
+    const vh = play && play.clientHeight > 0 ? play.clientHeight : (vv && vv.height > 0 ? vv.height : window.innerHeight);
     const nw = Math.round(Math.min(vw, 480)), nh = Math.round(vh);
     if (nw > 10 && nh > 10 && !(size.w === nw && size.h === nh)) { size = { w: nw, h: nh }; onResize(); }
   };
@@ -4199,5 +4202,9 @@ function drawAlly(c, a, tt) {
   document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "play") setMode("pause"); });
   measure();
   window.setTimeout(measure, 300);
+  if (window.ResizeObserver) {
+    const play = document.getElementById('game-play');
+    if (play) new ResizeObserver(measure).observe(play);
+  }
   renderUI();
 })();
