@@ -8,7 +8,8 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.6';
+const VERSION = 'v0.7';
+const SECTOR_WAVES = 4;
 let selectedTechId = 'fire';
 let mode = 'splash';
 let lastMode = '';
@@ -168,7 +169,7 @@ const BOSSES = {
 };
 const ROMAN = ["", "", "Mk.II", "Mk.III", "Mk.IV", "Mk.V", "Mk.VI", "Mk.VII", "Mk.VIII"];
 function bossInfo(n) {
-  const idx = Math.round(n / 3) - 1;
+  const idx = Math.round(n / SECTOR_WAVES) - 1;
   const type = ["dread", "hive", "prism", "leviathan", "tempest"][((idx % 5) + 5) % 5];
   const mk = Math.floor(idx / 5) + 1;
   return { type, mk, label: mk > 1 ? " " + (ROMAN[mk] || "Mk." + mk) : "" };
@@ -595,6 +596,15 @@ function drawEnemy(c, e, tt) {
         if (Math.floor(tt * 6 + e.side) % 2 === 0) { c.fillStyle = "rgba(255,140,60,0.8)"; c.beginPath(); c.arc(1, -2, 2.5, 0, TAU); c.fill(); }
         break;
       }
+      if (e.hardpoint && !e.active) {
+        c.fillStyle = "#485060";
+        poly(c, [-12, -9, 12, -9, 13, 5, 5, 11, -5, 11, -13, 5]); c.fill();
+        c.strokeStyle = "#7a8499"; c.lineWidth = 1.4; c.stroke();
+        c.strokeStyle = "#262b36"; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(-9, 1); c.lineTo(9, 1); c.moveTo(0, -7); c.lineTo(0, 9); c.stroke();
+        c.fillStyle = "#6c768a"; c.beginPath(); c.arc(-6, -4, 1.5, 0, TAU); c.arc(6, -4, 1.5, 0, TAU); c.fill();
+        break;
+      }
       c.fillStyle = flash ? "#ffffff" : e.role === "mines" ? "#d8b46a" : "#c0c6d4";
       poly(c, [-13, -10, 13, -10, 15, 6, 6, 13, -6, 13, -15, 6]); c.fill(); c.stroke();
       if (e.role === "sweep") {
@@ -606,7 +616,7 @@ function drawEnemy(c, e, tt) {
       } else {
         c.fillStyle = "#3a3f4d"; c.fillRect(-3, 6, 6, 14);
       }
-      c.fillStyle = e.role === "mines" ? "#ffaa22" : "#ff5d73"; c.beginPath(); c.arc(0, -2, 4, 0, TAU); c.fill();
+      c.fillStyle = e.role === "mines" ? "#ffaa22" : "#ff5d73"; c.beginPath(); c.arc(0, -2, 4.5 + Math.sin(tt * 8) * 0.8, 0, TAU); c.fill();
       break;
     }
     case "splitter": {
@@ -912,7 +922,7 @@ function drawAlly(c, a, tt) {
     run2.drag = null;
     run2.graceT = 2.2;
     run2.eshots = [];
-    const bossWave = n % 3 === 0;
+    const bossWave = n % SECTOR_WAVES === 0;
     run2.tele = [];
     if (bossWave) {
       // Neither Kestrel-7 nor Vex join boss fights: warp out anyone still around
@@ -926,28 +936,30 @@ function drawAlly(c, a, tt) {
       if (run2.mini && run2.mini.kind === "vex") run2.mini = null;
       run2.mutator = "boss";
       const info = bossInfo(n);
-      const prev = 700 + 380 * (n / 3 - 1) + 60 * n;
+      const sectorIdx = Math.max(1, Math.round(n / SECTOR_WAVES));
+      const prev = 620 + 420 * (sectorIdx - 1) + 75 * n;
+      const sectorMul = sectorIdx === 1 ? 1.45 : sectorIdx === 2 ? 1.75 : 1.95 + (sectorIdx - 3) * 0.25;
       const mkMul = Math.pow(1.55, info.mk - 1) * (1 + 0.15 * (info.mk - 1));
-      const hp = Math.round(prev * BOSSES[info.type].mul * mkMul * 2.0 * diffOf().hp);
+      const hp = Math.round(prev * BOSSES[info.type].mul * mkMul * sectorMul * diffOf().hp);
       const armor = Math.min(0.45, 0.1 * (info.mk - 1));
       run2.st.enemiesSpawned++;
-      const b = { kind: "boss", btype: info.type, armor, mk: info.mk, x: run2.w / 2, y: -90, vx: 60, vy: 60, hp, maxHp: hp, r: info.type === "dread" ? 56 : 46, t: 0, ph: 0, fire: 1.6, fire2: 3, fire3: 4, flash: 0, elite: true, score: 1500 * (n / 3), scrap: 40 + 10 * info.mk, dmg: 25 + 4 * (info.mk - 1), state: "in", st: 0, tx: run2.w / 2, ty: 130, spin: 0 };
+      const b = { kind: "boss", btype: info.type, armor, mk: info.mk, x: run2.w / 2, y: -90, vx: 60, vy: 60, hp, maxHp: hp, r: info.type === "dread" ? 56 : 46, t: 0, ph: 0, fire: 1.4, fire2: 2.6, fire3: 3.4, fire4: 2.2, flash: 0, elite: true, score: 1500 * sectorIdx, scrap: 40 + 10 * info.mk, dmg: 25 + 4 * (info.mk - 1), state: "in", st: 1.8, tx: run2.w / 2, ty: 130, spin: 0, burstLeft: 0, seq: 0 };
       run2.enemies.push(b);
       run2.boss = b;
       run2.bossType = info.type;
       run2.bossMk = info.mk;
       run2.bossLabel = BOSSES[info.type].name + info.label;
       run2.bossPhase = 1;
-      run2.teleCd = 4;
+      run2.teleCd = 2.6;
       run2.quota = 0;
       if (info.type === "dread") {
         for (const sd of [-1, 1]) {
           const th = Math.round(hp * 0.16);
-          run2.enemies.push({ kind: "turret", hardpoint: true, role: sd < 0 ? "sweep" : "mines", side: sd, x: b.x + sd * 62, y: b.y + 6, vx: 0, vy: 0, hp: th, maxHp: th, r: 16, t: 0, ph: 0, fire: 2 + (sd > 0 ? 0.8 : 0), flash: 0, elite: false, score: 400, scrap: 6, dmg: 18 });
+          run2.enemies.push({ kind: "turret", hardpoint: true, active: false, role: sd < 0 ? "sweep" : "mines", side: sd, x: b.x + sd * 62, y: b.y + 6, vx: 0, vy: 0, hp: th, maxHp: th, r: 16, t: 0, ph: 0, fire: 2.4 + (sd > 0 ? 0.6 : 0), flash: 0, elite: false, score: 400, scrap: 6, dmg: 18 });
         }
       }
       run2.banner = "WAVE " + n + "  \u00B7  " + run2.bossLabel;
-      run2.bannerSub = BOSSES[info.type].sub + (info.type === "dread" ? " · destroy the wing pods: left = Sweep Emitter, right = Mine Launcher" : info.type === "hive" ? " · watch the swarm pods" : info.type === "prism" ? " · thread the rotating prism" : info.type === "leviathan" ? " · resist the gravity wells" : " · intercept the carrier wings");
+      run2.bannerSub = BOSSES[info.type].sub + (info.type === "dread" ? " · wing pods unlock only when deployed (Right = Mines, Left = Sweep)" : info.type === "hive" ? " · watch the bio-helix bursts & swarm pods" : info.type === "prism" ? " · thread the rotating prism corridors" : info.type === "leviathan" ? " · steer through gravity wells & curtain gates" : " · intercept escort wings & tracking missiles");
         } else {
       let mi = Math.floor(Math.random() * MUTS.length);
       if (n === 1) mi = Math.floor(Math.random() * 2);
@@ -955,9 +967,9 @@ function drawAlly(c, a, tt) {
       run2.lastMut = mi;
       run2.mutIdx = mi;
       run2.mutator = MUTS[mi].id;
-      run2.quota = run2.mutator === "swarm" ? 25 + n * 5 : 15 + n * 4;
+      run2.quota = run2.mutator === "swarm" ? 36 + n * 6 : 24 + n * 5;
       run2.flankT = 5;
-      run2.astT = 1;
+      run2.astT = 1.6;
       run2.sideT = 2;
       run2.banner = "WAVE " + n + "  \xB7  " + MUTS[mi].name.toUpperCase();
       run2.bannerSub = MUTS[mi].desc;
@@ -1181,7 +1193,7 @@ function drawAlly(c, a, tt) {
     }
     if (e.kind === "asteroid" && (e.astStage || 1) > 1) {
       const nextStage = e.astStage - 1;
-      const count = nextStage === 2 ? 3 : 2;
+      const count = 2;
       const nextHits = Math.max(2, Math.round((nextStage === 2 ? 7 : 3) * diffOf().ast));
       for (let k = 0; k < count; k++) {
         const ang = (k - (count - 1) / 2) * 0.55 + rnd(-0.15, 0.15);
@@ -1229,8 +1241,44 @@ function drawAlly(c, a, tt) {
       sfx("boom", big ? 700 : 1100, 80, big ? 0.45 : 0.22, big ? 0.18 : 0.08);
     }
   };
+  const isTargetable = (e) => {
+    if (!e || e.hp <= 0 || e.wreck) return false;
+    if (e.kind === "turret" && e.hardpoint && !e.active) return false;
+    return true;
+  };
+  const pickHomingTarget = (run2, x, y, maxRange2, exclude, astRange2) => {
+    let best = null, bd = maxRange2, hasNonAst = false;
+    for (const e of run2.enemies) {
+      if (!isTargetable(e) || e === exclude) continue;
+      if (e.kind !== "asteroid") {
+        hasNonAst = true;
+        const d = dist2(x, y, e.x, e.y);
+        if (d < bd) { bd = d; best = e; }
+      }
+    }
+    if (best || hasNonAst) return best;
+    bd = astRange2 || maxRange2;
+    for (const e of run2.enemies) {
+      if (!isTargetable(e) || e === exclude || e.kind !== "asteroid") continue;
+      const d = dist2(x, y, e.x, e.y);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  };
+  const waveHpScale = (n) => {
+    const w = Math.max(1, n);
+    if (w <= 3) return 0.78 + (w - 1) * 0.18;
+    const k = w - 3;
+    return 1.14 + 0.34 * k + 0.048 * k * k;
+  };
+  const waveFireMul = (n) => {
+    const w = Math.max(1, n);
+    if (w <= 3) return 1.22 - (w - 1) * 0.08;
+    if (w <= 8) return 1.0 - (w - 4) * 0.02;
+    return Math.max(0.68, 0.92 - (w - 8) * 0.022);
+  };
   const damageEnemy = (run2, e, dmg, crit, ap) => {
-    if (e.hp <= 0) return;
+    if (!isTargetable(e)) return;
     if (e.kind === "asteroid") {
       const dec = ap ? 3 : 1;
       e.hits = Math.max(0, (e.hits || 1) - dec);
@@ -1285,7 +1333,7 @@ function drawAlly(c, a, tt) {
   };
   function mkEnemy(run2, kind, x, y, vx) {
     const n = run2.wave;
-    const hpS = 1 + 0.27 * (n - 1) + 0.012 * (n - 1) * (n - 1);
+    const hpS = waveHpScale(n);
     const base = { kind, x, y, vx, vy: 70, hp: 10, maxHp: 10, r: 12, t: 0, ph: Math.random() * TAU, fire: rnd(1, 2.5), flash: 0, elite: false, score: 50, scrap: 1, dmg: 12 };
     switch (kind) {
       case "scout":
@@ -1421,20 +1469,32 @@ function drawAlly(c, a, tt) {
       base.maxHp = base.hp;
       if (base.shieldHp > 0) { base.shieldHp = Math.round(base.shieldHp * D.hp); if (base.maxShieldHp) base.maxShieldHp = base.shieldHp; }
     }
+    if (n >= 9 && (kind === "gunship" || kind === "elite" || kind === "bombardier" || kind === "mfrigate" || kind === "mcruiser" || kind === "mcarrier")) {
+      base.armor = Math.min(0.28, (n - 8) * 0.025);
+    }
     if (kind !== "asteroid" && kind !== "turret") run2.st.enemiesSpawned++;
     return base;
   }
   const spawnOne = (run2) => {
     const n = run2.wave;
+    const late = n >= 9;
     const roll = Math.random();
     let kind = "scout";
-    if (n >= 3 && roll < 0.13) kind = "bombardier";
-    else if (n >= 2 && roll < 0.25) kind = "minelayer";
-    else if (n >= 4 && roll < 0.37) kind = "splitter";
-    else if (n >= 2 && roll < 0.52) kind = "gunship";
-    else if (roll < 0.64) kind = "weaver";
-    if (run2.mutator === "swarm" && Math.random() < 0.6) kind = "scout";
-    if (n >= 2 && Math.random() < 0.22 && kind !== "gunship") {
+    if (n >= 3 && roll < (late ? 0.17 : 0.12)) kind = "bombardier";
+    else if (n >= 2 && roll < (late ? 0.30 : 0.23)) kind = "minelayer";
+    else if (n >= 4 && roll < (late ? 0.44 : 0.35)) kind = "splitter";
+    else if (n >= 2 && roll < (late ? 0.64 : 0.50)) kind = "gunship";
+    else if (roll < (late ? 0.78 : 0.62)) kind = "weaver";
+    if (run2.mutator === "swarm" && Math.random() < 0.58) kind = "scout";
+    if (n >= 2 && run2.spawned > 0 && run2.spawned % 7 === 0 && kind === "scout") {
+      // V-chevron formation of 3 scouts for varied pacing
+      const cx = rnd(70, run2.w - 70);
+      run2.enemies.push(
+        mkEnemy(run2, "scout", cx, -30, 0),
+        mkEnemy(run2, "scout", cx - 34, -56, 0),
+        mkEnemy(run2, "scout", cx + 34, -56, 0)
+      );
+    } else if (n >= 2 && Math.random() < 0.2 && kind !== "gunship") {
       // flanking pair: two scouts diving in from opposite edges
       const yl = rnd(-40, -10);
       const a1 = mkEnemy(run2, "scout", 20, yl, 70); a1.flank = 1;
@@ -1442,17 +1502,21 @@ function drawAlly(c, a, tt) {
       run2.enemies.push(a1, a2);
     } else {
       const e = mkEnemy(run2, kind, rnd(30, run2.w - 30), -30, 0);
-      if (run2.mutator === "swarm") e.vy *= 1.2;
+      if (run2.mutator === "swarm") e.vy *= 1.18;
       run2.enemies.push(e);
+      if (late && kind === "gunship" && Math.random() < 0.35) {
+        run2.enemies.push(mkEnemy(run2, "weaver", clamp(e.x + (e.x < run2.w / 2 ? 48 : -48), 30, run2.w - 30), -46, 0));
+      }
     }
-    if (n >= 3 && run2.spawned % 5 === 4) run2.enemies.push(mkEnemy(run2, "sniper", rnd(50, run2.w - 50), -40, 0));
-    if (n >= 2 && run2.spawned % 6 === 3 && run2.enemies.filter((x) => x.kind === "asteroid").length < 4) run2.enemies.push(mkEnemy(run2, "asteroid", rnd(40, run2.w - 40), -45, rnd(-25, 25)));
-    if (run2.mutator === "elite" && run2.spawned % 4 === 3) run2.enemies.push(mkEnemy(run2, "elite", rnd(50, run2.w - 50), -60, 0));
+    if (n >= 3 && run2.spawned % (late ? 4 : 6) === 3) run2.enemies.push(mkEnemy(run2, "sniper", rnd(50, run2.w - 50), -40, 0));
+    if (n >= 2 && run2.mutator !== "asteroids" && run2.spawned % 8 === 4 && run2.enemies.filter((x) => x.kind === "asteroid").length < 2) run2.enemies.push(mkEnemy(run2, "asteroid", rnd(40, run2.w - 40), -45, rnd(-25, 25)));
+    if ((run2.mutator === "elite" && run2.spawned % 4 === 3) || (late && run2.spawned % 7 === 5)) run2.enemies.push(mkEnemy(run2, "elite", rnd(50, run2.w - 50), -60, 0));
   };
-  const eShotSpd = (run2, base) => base * (1.32 + Math.min(0.48, run2.wave * 0.04)) * diffOf().shot;
+  const eShotSpd = (run2, base) => base * (1.02 + Math.min(0.76, (run2.wave - 1) * 0.048)) * diffOf().shot;
   const eShoot = (run2, x, y, ang, spd, dmg) => {
     if (run2.eshots.length > 260) return;
-    run2.eshots.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 4.5, dmg: Math.round(dmg * 1.25) });
+    const dMul = run2.wave <= 3 ? 0.95 : 1.08 + Math.min(0.35, (run2.wave - 4) * 0.025);
+    run2.eshots.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 4.5, dmg: Math.round(dmg * dMul) });
   };
   const aim = (run2, x, y) => Math.atan2(run2.py - y, run2.px - x);
   // Distress Beacon: emergency Kestrel-7 flyby (works in boss fights too)
@@ -1599,18 +1663,18 @@ function drawAlly(c, a, tt) {
     run2.tele = run2.tele.filter((tl) => tl.sweep ? true : tl.t > -0.12);
   };
   const PHASE_CALL = {
-    dread: ["", "PHASE 2 \u2014 SIEGE BEAMS & MORTARS", "PHASE 3 \u2014 OVERLOAD"],
-    hive: ["", "PHASE 2 \u2014 DASH MINES & NEEDLES", "PHASE 3 \u2014 OVERLOAD"],
-    prism: ["", "PHASE 2 \u2014 ROTATING PRISM & SHARDS", "PHASE 3 \u2014 OVERLOAD"],
-    leviathan: ["", "PHASE 2 \u2014 PLASMA CURTAINS & MINES", "PHASE 3 \u2014 SINGULARITY OVERLOAD"],
-    tempest: ["", "PHASE 2 \u2014 CLUSTER MISSILES & BLADES", "PHASE 3 \u2014 VALKYRIE OVERLOAD"]
+    dread: ["", "PHASE 2 \u2014 SWEEP EMITTER DEPLOYED", "PHASE 3 \u2014 SIEGE OVERLOAD"],
+    hive: ["", "PHASE 2 \u2014 STRAFE DASH & SPORE WALL", "PHASE 3 \u2014 SWARM OVERLOAD"],
+    prism: ["", "PHASE 2 \u2014 ROTATING PRISM WHEEL", "PHASE 3 \u2014 CRYSTAL OVERLOAD"],
+    leviathan: ["", "PHASE 2 \u2014 PLASMA CURTAIN GATES", "PHASE 3 \u2014 SINGULARITY OVERLOAD"],
+    tempest: ["", "PHASE 2 \u2014 WING-BLADES & MISSILES", "PHASE 3 \u2014 VALKYRIE OVERLOAD"]
   };
   const PHASE_SUB = {
-    dread: ["", "Dodge the sweeping beams, keep moving from mortar blasts", "Everything at once"],
-    hive: ["", "Dash strafes drop mine walls; needles are aimed at you", "Everything at once"],
-    prism: ["", "Weave through the rotating prism corridors", "Everything at once"],
-    leviathan: ["", "Thread the plasma curtains and shoot or dodge mines", "Gravity wells + curtains + mines combined"],
-    tempest: ["", "Shoot down tracking missiles and dodge wing-blade beams", "Escort wings + missiles + blades combined"]
+    dread: ["", "Left pod unlocked — destroy it to stop the sweep beam", "Alternating sweep, mortars & broadsides"],
+    hive: ["", "Shoot gaps in spore walls; weave between aimed needles", "Bio-helix bursts + dashes + swarm pods"],
+    prism: ["", "Stay inside the wide rotating safe corridors", "4-arm prism wheel & twin cross-lances"],
+    leviathan: ["", "Thread the wide curtain gates; shoot void mines", "Offset gravity wells & alternating curtains"],
+    tempest: ["", "Shoot down tracking missiles; use the center or outer lanes", "Escort wings, blade corridors & missiles"]
   };
   const mortar = (run2, x, y, tx, ty, t) => { run2.mortars.push({ x, y, sx: x, sy: y, tx, ty, t, T: t }); };
   const spawnEMissile = (run2, x, y, ang, spd, dmg) => {
@@ -1634,7 +1698,7 @@ function drawAlly(c, a, tt) {
         m.done = true;
         burst(run2, m.tx, m.ty, "#ffb347", 14, 180, 0.45, 4);
         run2.parts.push({ x: m.tx, y: m.ty, vx: 0, vy: 0, life: 0.3, max: 0.3, size: 46, color: "#ffb347", kind: "ring" });
-        for (let q = 0; q < 8; q++) eShoot(run2, m.tx, m.ty, q * TAU / 8 + 0.2, eShotSpd(run2, 175), 12);
+        for (let q = 0; q < 6; q++) eShoot(run2, m.tx, m.ty, q * TAU / 6 + 0.25, eShotSpd(run2, 155), 11);
         if (dist2(m.tx, m.ty, run2.px, run2.py) < 46 * 46) hurtPlayer(run2, 22);
         sfx("boom", 400, 80, 0.3, 0.12);
       }
@@ -1658,7 +1722,7 @@ function drawAlly(c, a, tt) {
       const want = Math.atan2(run2.py - em.y, run2.px - em.x);
       let diff = want - cur;
       while (diff > Math.PI) diff -= TAU; while (diff < -Math.PI) diff += TAU;
-      const na = cur + clamp(diff, -2.1 * dt, 2.1 * dt);
+      const na = cur + clamp(diff, -1.7 * dt, 1.7 * dt);
       em.vx = Math.cos(na) * em.spd; em.vy = Math.sin(na) * em.spd;
       em.x += em.vx * dt; em.y += em.vy * dt;
       if (em.trail <= 0 && run2.parts.length < 80) { em.trail = 0.06; run2.parts.push({ x: em.x, y: em.y, vx: 0, vy: 0, life: 0.25, max: 0.25, size: 3, color: "#ff7b9c", kind: "dot" }); }
@@ -1716,201 +1780,251 @@ function drawAlly(c, a, tt) {
   const updateBoss = (run2, b, dt) => {
     const frac = b.hp / b.maxHp;
     const phase = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
-    const mkb = 1 + 0.18 * (run2.bossMk - 1);
-    const mkCad = Math.pow(0.84, run2.bossMk - 1) * 0.88;
-    const mkExtra = Math.min(8, (run2.bossMk - 1) * 2);
+    const mkb = 1 + 0.14 * (run2.bossMk - 1);
+    const mkCad = Math.pow(0.88, run2.bossMk - 1) * 0.94;
     if (phase !== run2.bossPhase) {
       run2.bossPhase = phase;
       run2.banner = PHASE_CALL[b.btype][phase - 1];
       run2.bannerSub = PHASE_SUB[b.btype][phase - 1];
       run2.bannerT = 2.2;
       run2.tele = []; run2.rotBeams = [];
-      b.fire = 0.7; b.fire2 = 1.2; b.fire3 = 1.6; b.fire4 = 2.0; b.sweepT = 0; b.sweeping = false;
+      b.fire = 1.1; b.fire2 = 1.6; b.fire3 = 2.0; b.fire4 = 2.2; b.sweepT = 0; b.sweeping = false; b.burstLeft = 0; b.seq = 0;
+      run2.teleCd = 1.3;
+      if (b.btype === "dread" && phase >= 2) {
+        const sp = run2.enemies.find((o) => o.kind === "turret" && o.role === "sweep" && !o.wreck);
+        if (sp && !sp.active) {
+          sp.active = true;
+          pop(run2, sp.x, sp.y - 22, "SWEEP POD ONLINE!", "#ff5d73", 13);
+          burst(run2, sp.x, sp.y, "#ff5d73", 10, 120, 0.35, 3);
+        }
+      }
       sfx("sawtooth", 300, 900, 0.4, 0.08);
     }
     if (b.y < 125 && b.state === "in") { b.y += 65 * dt; if (b.y >= 125) b.state = "fight"; return; }
-    const spd = eShotSpd(run2, 195 + run2.wave * 5) * mkb;
+    const spd = eShotSpd(run2, 178 + Math.min(40, run2.wave * 2.5)) * mkb;
     const useP1 = phase === 1 || phase === 3;
     const useP2 = phase === 2 || phase === 3;
-    const fast = (phase === 3 ? 0.74 : 1) * mkCad;
-    b.spin += dt * (0.65 + phase * 0.28);
+    const fast = (phase === 3 ? 0.84 : 1) * mkCad;
+    b.spin += dt * (0.55 + phase * 0.2);
+
     if (b.btype === "dread") {
-      b.x += b.vx * dt * (phase === 3 ? 1.45 : 1.1) * (b.sweeping ? 0.2 : 1);
-      if (b.x < 95) { b.x = 95; b.vx = Math.abs(b.vx); }
-      if (b.x > run2.w - 95) { b.x = run2.w - 95; b.vx = -Math.abs(b.vx); }
-      b.y = 125 + Math.sin(b.t * 0.8) * 10;
-      if (useP1) {
+      // Boss 1: Ironclad Dreadnought — Modular Siege Battleship with gated wing pods
+      b.x += b.vx * dt * (phase === 3 ? 1.2 : 0.95) * (b.sweeping ? 0.18 : 1);
+      if (b.x < 98) { b.x = 98; b.vx = Math.abs(b.vx); }
+      if (b.x > run2.w - 98) { b.x = run2.w - 98; b.vx = -Math.abs(b.vx); }
+      b.y = 125 + Math.sin(b.t * 0.75) * 9;
+
+      // Right Wing Pod (Mine Launcher) unlocks once Dreadnought settles into combat
+      const minePod = run2.enemies.find((o) => o.kind === "turret" && o.role === "mines" && !o.wreck);
+      if (minePod && !minePod.active && b.t >= 2.0) {
+        minePod.active = true;
+        minePod.mineCd = 1.4;
+        pop(run2, minePod.x, minePod.y - 22, "MINE POD ONLINE!", "#ffaa22", 13);
+        burst(run2, minePod.x, minePod.y, "#ffaa22", 10, 120, 0.35, 3);
+      }
+
+      const sweepPod = run2.enemies.find((o) => o.kind === "turret" && o.role === "sweep");
+      const sweepOff = !!(sweepPod && sweepPod.wreck);
+      if (sweepOff && b.sweeping) { b.sweeping = false; run2.tele = run2.tele.filter((t) => !t.sweep); }
+
+      // Phase 1 & 3 (only when NOT mid-sweep): Twin-lane broadsides + wide 3-shot aimed burst
+      if (useP1 && !b.sweeping) {
         b.fire -= dt / diffOf().fire;
         if (b.fire <= 0) {
           b.alt = (b.alt || 0) + 1;
           if (b.alt % 2 === 1) {
-            const n = 15 + phase * 2 + mkExtra;
-            for (let k = 0; k < n; k++) eShoot(run2, b.x, b.y + 10, b.spin + k * TAU / n, spd * 0.82, 12);
-            b.fire = 1.25 * fast;
+            // Two spaced parallel broadside columns with wide navigable lanes
+            for (const ox of [-44, -22, 22, 44]) eShoot(run2, b.x + ox, b.y + 24, Math.PI / 2, spd * 0.88, 11);
+            b.fire = 1.55 * fast;
           } else {
-            const a = aim(run2, b.x, b.y + 20);
-            for (let k = -2; k <= 2; k++) eShoot(run2, b.x, b.y + 26, a + k * 0.17, spd, 13);
-            b.fire = 1.2 * fast;
+            // Clean 3-shot aimed burst with generous 0.24 rad dodge gaps
+            const a = aim(run2, b.x, b.y + 24);
+            for (let k = -1; k <= 1; k++) eShoot(run2, b.x, b.y + 26, a + k * 0.24, spd * 0.96, 12);
+            b.fire = 1.6 * fast;
           }
         }
       }
-      const sweepPod = run2.enemies.find((o) => o.kind === "turret" && o.role === "sweep");
-      const sweepOff = !!(sweepPod && sweepPod.wreck);
-      if (sweepOff && b.sweeping) { b.sweeping = false; run2.tele = run2.tele.filter((t) => !t.sweep); }
+
+      // Phase 2 & 3: Single clean Sweep Beam from Left Wing Pod + spaced Mortars
       if (useP2) {
         run2.teleCd -= dt / diffOf().fire;
-        if (!sweepOff && !b.sweeping && run2.teleCd <= 0) {
+        if (!sweepOff && sweepPod && sweepPod.active && !b.sweeping && run2.teleCd <= 0) {
           b.sweeping = true; b.sweepT = 0;
           const fromLeft = Math.random() < 0.5;
-          b.sw0 = fromLeft ? Math.PI / 2 - 0.78 : Math.PI / 2 + 0.78;
-          b.sw1 = fromLeft ? Math.PI / 2 + 0.78 : Math.PI / 2 - 0.78;
-          run2.tele.push({ x: b.x - 34, y: b.y + 24, ox: -34, oy: 24, follow: b, ang: b.sw0, w: 34, t: 0.95, lock: 0, track: false, sweep: true });
-          run2.tele.push({ x: b.x + 34, y: b.y + 24, ox: 34, oy: 24, follow: b, ang: b.sw0, w: 34, t: 0.95, lock: 0, track: false, sweep: true });
+          b.sw0 = fromLeft ? Math.PI / 2 - 0.72 : Math.PI / 2 + 0.72;
+          b.sw1 = fromLeft ? Math.PI / 2 + 0.72 : Math.PI / 2 - 0.72;
+          run2.tele.push({ x: b.x - 62, y: b.y + 18, ox: -62, oy: 18, follow: b, ang: b.sw0, w: 28, t: 1.15, lock: 0, track: false, sweep: true });
           run2.teleCd = 99;
-          sfx("sine", 700, 1400, 0.6, 0.05);
+          sfx("sine", 700, 1400, 0.55, 0.05);
         }
         if (b.sweeping && b.sweepT >= 0) {
           const tl = run2.tele.filter((t) => t.sweep);
           if (tl.length && tl[0].fired) {
             b.sweepT += dt;
-            const k = Math.min(1, b.sweepT / 1.5);
+            const k = Math.min(1, b.sweepT / 1.8);
             const ang = b.sw0 + (b.sw1 - b.sw0) * k;
             b.beamAng = ang;
-            for (const sd of [-1, 1]) {
-              const bx = b.x + sd * 34, by = b.y + 24;
-              const vx = Math.cos(ang), vy = Math.sin(ang);
-              const rx = run2.px - bx, ry = run2.py - by;
-              const along = rx * vx + ry * vy, perp = Math.abs(rx * vy - ry * vx);
-              if (along > 0 && perp < 17 + run2.hitR) hurtPlayer(run2, 22);
+            const bx = b.x - 62, by = b.y + 18;
+            const vx = Math.cos(ang), vy = Math.sin(ang);
+            const rx = run2.px - bx, ry = run2.py - by;
+            const along = rx * vx + ry * vy, perp = Math.abs(rx * vy - ry * vx);
+            if (along > 0 && perp < 14 + run2.hitR) hurtPlayer(run2, 18);
+            if (k >= 1) {
+              b.sweeping = false; b.sweepT = -1;
+              run2.teleCd = (phase === 3 ? 3.4 : 4.0) * mkCad;
+              b.fire = Math.max(b.fire, 1.1);
+              run2.tele = run2.tele.filter((t) => !t.sweep);
             }
-            if (k >= 1) { b.sweeping = false; b.sweepT = -1; run2.teleCd = (phase === 3 ? 2.2 : 3.2) * mkCad; run2.tele = run2.tele.filter((t) => !t.sweep); }
           }
         }
         b.fire2 -= dt / diffOf().fire;
-        if (b.fire2 <= 0) {
-          b.fire2 = (phase === 3 ? 2.2 : 2.8) * mkCad;
-          const mc = Math.min(5, 3 + (run2.bossMk - 1));
-          for (let k = 0; k < mc; k++) mortar(run2, b.x, b.y + 20, clamp(run2.px + (k - (mc - 1) / 2) * 68, 22, run2.w - 22), clamp(run2.py + (k % 2 ? 26 : 0), 60, run2.h - 40), 1.2 + k * 0.12);
-          pop(run2, b.x, b.y + 60, "MORTARS", "#ffb347", 12);
+        if (b.fire2 <= 0 && !b.sweeping) {
+          b.fire2 = (phase === 3 ? 3.2 : 3.6) * mkCad;
+          const mc = Math.min(3, 2 + (run2.bossMk > 1 ? 1 : 0));
+          for (let k = 0; k < mc; k++) {
+            mortar(run2, b.x, b.y + 20, clamp(run2.px + (k - (mc - 1) / 2) * 96, 30, run2.w - 30), clamp(run2.py + (k % 2 ? 22 : -12), 80, run2.h - 46), 1.45 + k * 0.16);
+          }
+          pop(run2, b.x, b.y + 56, "MORTARS", "#ffb347", 12);
         }
       }
+
     } else if (b.btype === "hive") {
+      // Boss 2: Hive Sovereign — Bio-helix bursts, Swarm Pods & Spore-Wall Strafe Dashes
       b.st -= dt;
       if (b.state === "fight") {
-        b.x += b.vx * dt * 0.9;
+        b.x += b.vx * dt * 0.88;
         if (b.x < 80) { b.x = 80; b.vx = Math.abs(b.vx); }
         if (b.x > run2.w - 80) { b.x = run2.w - 80; b.vx = -Math.abs(b.vx); }
-        b.y = 130 + Math.sin(b.t * 1.3) * 16;
-        if (useP2 && b.st <= 0) { b.state = "dash"; b.tx = b.x < run2.w / 2 ? run2.w - 70 : 70; b.st = 0; b.mineDrop = 0; pop(run2, b.x, b.y + 50, "DASH", "#b6ff4d", 12); }
+        b.y = 130 + Math.sin(b.t * 1.2) * 14;
+        if (useP2 && b.st <= 0) {
+          b.state = "dash";
+          b.tx = b.x < run2.w / 2 ? run2.w - 72 : 72;
+          b.st = 0; b.mineDrop = 0;
+          pop(run2, b.x, b.y + 50, "STRAFE DASH", "#b6ff4d", 12);
+        }
       } else if (b.state === "dash") {
         const dx = b.tx - b.x, prevX = b.x;
-        b.x += Math.sign(dx) * Math.min(Math.abs(dx), 580 * dt);
-        b.y = 130 + Math.sin(b.t * 1.3) * 16;
+        b.x += Math.sign(dx) * Math.min(Math.abs(dx), 520 * dt);
+        b.y = 130 + Math.sin(b.t * 1.2) * 14;
         b.mineDrop = (b.mineDrop || 0) + Math.abs(b.x - prevX);
-        if (b.mineDrop > 28 && run2.mines.length < 60) {
+        if (b.mineDrop > 54 && run2.mines.length < 28) {
           b.mineDrop = 0;
-          const row = Math.floor(b.x / 52) % 2;
-          const my = run2.h * (row ? 0.5 : 0.68) + rnd(-10, 10);
-          run2.mines.push({ x: b.x, y: my, r: 9, hp: 14, life: 6.5, arm: 0.6 });
+          const row = Math.floor(b.x / 64) % 2;
+          const my = run2.h * (row ? 0.50 : 0.66) + rnd(-8, 8);
+          run2.mines.push({ x: b.x, y: my, r: 9, hp: 12, life: 6.0, arm: 0.75 });
         }
         if (Math.abs(dx) < 4) {
-          b.state = "fight"; b.st = (phase === 3 ? 2.1 : 2.7) * mkCad;
+          b.state = "fight"; b.st = (phase === 3 ? 3.2 : 3.8) * mkCad;
           const a = aim(run2, b.x, b.y);
-          for (let k = -3; k <= 3; k++) eShoot(run2, b.x, b.y + 20, a + k * 0.14, spd * 1.25, 13);
+          for (let k = -2; k <= 2; k++) eShoot(run2, b.x, b.y + 20, a + k * 0.21, spd * 1.05, 11);
         }
       }
+      // Pulsed 4-stream bio-helix burst (5 pulses then 1.45s breather — zero bullet hose!)
       if (useP1 && b.state !== "dash") {
         b.fire -= dt / diffOf().fire;
         if (b.fire <= 0) {
-          for (let k = 0; k < 2; k++) { const a = b.spin * 1.85 + k * Math.PI; eShoot(run2, b.x, b.y + 8, a, spd * 0.88, 12); eShoot(run2, b.x, b.y + 8, -a, spd * 0.88, 12); }
-          b.fire = (phase === 3 ? 0.09 : 0.11) * mkCad;
+          if ((b.burstLeft || 0) <= 0) b.burstLeft = 5;
+          const baseA = b.spin * 1.5;
+          for (let k = 0; k < 4; k++) eShoot(run2, b.x, b.y + 8, baseA + k * (TAU / 4), spd * 0.80, 11);
+          b.burstLeft--;
+          b.fire = b.burstLeft > 0 ? 0.22 * mkCad : (phase === 3 ? 1.45 : 1.75) * mkCad;
         }
       }
       if (useP1) {
         b.fire2 -= dt / diffOf().fire;
-        if (b.fire2 <= 0) {
-          b.fire2 = (phase === 3 ? 4.4 : 5.4) * mkCad;
+        if (b.fire2 <= 0 && run2.enemies.length < 12) {
+          b.fire2 = (phase === 3 ? 5.2 : 6.0) * mkCad;
           const pods = phase === 3 ? 2 : 1;
-          for (let k = 0; k < pods; k++) run2.enemies.push(mkEnemy(run2, "pod", b.x + (k - (pods - 1) / 2) * 40, b.y + 30, rnd(-40, 40)));
+          for (let k = 0; k < pods; k++) run2.enemies.push(mkEnemy(run2, "pod", b.x + (k - (pods - 1) / 2) * 44, b.y + 30, rnd(-36, 36)));
           pop(run2, b.x, b.y + 50, "SWARM POD", "#b6ff4d", 12);
         }
       }
       if (useP2 && b.state !== "dash") {
         b.fire3 -= dt / diffOf().fire;
         if (b.fire3 <= 0) {
-          b.fire3 = (phase === 3 ? 1.5 : 1.8) * mkCad;
+          b.fire3 = (phase === 3 ? 2.1 : 2.5) * mkCad;
           const a = aim(run2, b.x, b.y);
-          const nf = Math.min(5, 3 + (run2.bossMk - 1));
-          for (let k = -nf; k <= nf; k++) run2.eshots.push({ x: b.x, y: b.y + 20, vx: Math.cos(a + k * 0.11) * spd * 1.45, vy: Math.sin(a + k * 0.11) * spd * 1.45, r: 3.5, dmg: 16, needle: true });
-          sfx("sawtooth", 1600, 500, 0.15, 0.05);
+          for (let k = -2; k <= 2; k++) run2.eshots.push({ x: b.x, y: b.y + 20, vx: Math.cos(a + k * 0.20) * spd * 1.25, vy: Math.sin(a + k * 0.20) * spd * 1.25, r: 3.5, dmg: 13, needle: true });
+          sfx("sawtooth", 1600, 500, 0.14, 0.05);
         }
       }
+
     } else if (b.btype === "prism") {
+      // Boss 3: Prism Sentinel — Geometric Teleports, Precision Lances & Fair Rotating Prism Wheels
       b.st -= dt;
-      if (b.state === "fight" && b.st <= 0 && useP1 && run2.rotBeams.length === 0) {
-        b.state = "blink"; b.st = 0.45;
-        const anchors = [[run2.w * 0.24, 130], [run2.w * 0.5, 165], [run2.w * 0.76, 130], [run2.w * 0.36, 200], [run2.w * 0.64, 200]];
+      if (b.state === "fight" && b.st <= 0 && run2.rotBeams.length === 0) {
+        b.state = "blink"; b.st = 0.6;
+        const anchors = [[run2.w * 0.25, 130], [run2.w * 0.5, 155], [run2.w * 0.75, 130], [run2.w * 0.35, 195], [run2.w * 0.65, 195]];
         const an = anchors[Math.floor(Math.random() * anchors.length)];
         b.tx = an[0]; b.ty = an[1];
         burst(run2, b.x, b.y, "#7fd4ff", 12, 150, 0.4, 3);
         sfx("sine", 1600, 400, 0.3, 0.05);
       } else if (b.state === "blink") {
         if (b.st <= 0) {
-          b.x = b.tx; b.y = b.ty; b.state = "fight"; b.st = (phase === 3 ? 1.6 : 2.5) * mkCad;
+          b.x = b.tx; b.y = b.ty; b.state = "fight"; b.st = (phase === 3 ? 2.6 : 3.2) * mkCad;
           burst(run2, b.x, b.y, "#7fd4ff", 12, 150, 0.4, 3);
-          const n = 10 + mkExtra;
-          for (let k = 0; k < n; k++) eShoot(run2, b.x, b.y, k * TAU / n + Math.PI / n, spd * 1.25, 12);
+          const n = 8;
+          for (let k = 0; k < n; k++) eShoot(run2, b.x, b.y, k * TAU / n + Math.PI / n, spd * 0.92, 11);
         }
       } else if (b.state === "fight") {
-        b.x += Math.sin(b.t * 1.1) * 20 * dt;
-        if (b.st <= 0) b.st = 1;
+        b.x += Math.sin(b.t * 1.0) * 18 * dt;
       }
       if (b.state !== "blink") {
-        if (useP1) {
+        if (useP1 && run2.rotBeams.length === 0) {
           run2.teleCd -= dt / diffOf().fire;
           if (run2.teleCd <= 0) {
-            run2.tele.push({ x: b.x, y: b.y, follow: b, ang: aim(run2, b.x, b.y), w: 18, t: 0.9, lock: 0.28, track: true, lance: true });
-            if (phase === 3) run2.tele.push({ x: b.x, y: b.y, follow: b, ang: aim(run2, b.x, b.y) + 0.34, w: 14, t: 1.1, lock: 0.28, track: false, lance: true });
-            run2.teleCd = (phase === 3 ? 1.5 : 2.1) * mkCad;
+            const a = aim(run2, b.x, b.y);
+            if (phase === 3) {
+              // Twin angled cross-lances leaving a crisp center V-pocket
+              run2.tele.push({ x: b.x, y: b.y, follow: b, ang: a - 0.22, w: 14, t: 1.05, lock: 0.35, track: false, lance: true });
+              run2.tele.push({ x: b.x, y: b.y, follow: b, ang: a + 0.22, w: 14, t: 1.05, lock: 0.35, track: false, lance: true });
+            } else {
+              run2.tele.push({ x: b.x, y: b.y, follow: b, ang: a, w: 16, t: 1.05, lock: 0.35, track: true, lance: true });
+            }
+            run2.teleCd = (phase === 3 ? 2.3 : 2.6) * mkCad;
             sfx("sine", 1200, 1800, 0.3, 0.03);
           }
         }
-        // Fair Rotating Prism Wheel (3 arms in P2, 4 arms in P3 — always dodgeable corridors!)
+        // Fair Rotating Prism Wheel (3 arms = 120° safe corridors in P2; 4 arms = 90° in P3)
         if (useP2) {
           b.fire2 -= dt / diffOf().fire;
           if (b.fire2 <= 0 && run2.rotBeams.length === 0) {
-            b.fire2 = (phase === 3 ? 4.4 : 5.0) * mkCad;
+            b.x = run2.w * 0.5; b.y = 148;
+            b.fire2 = (phase === 3 ? 5.6 : 6.0) * mkCad;
             const dir = Math.random() < 0.5 ? 1 : -1;
-            run2.rotBeams.push({ x: b.x, y: b.y, follow: b, arms: phase === 3 ? 4 : 3, ang: Math.PI / 4, rotSpd: dir * (0.48 + 0.08 * run2.bossMk), t: 0, warn: 1.0, dur: 3.6, w: 12 });
+            run2.rotBeams.push({ x: b.x, y: b.y, follow: b, arms: phase === 3 ? 4 : 3, ang: Math.PI / 4, rotSpd: dir * (phase === 3 ? 0.46 : 0.42), t: 0, warn: 1.2, dur: 3.8, w: 10 });
             pop(run2, b.x, b.y + 56, "ROTATING PRISM", "#c79bff", 12);
             sfx("sine", 900, 1600, 0.5, 0.05);
           }
+          // Crescent shard arc with guaranteed 110° opposite safe gap (never while prism is warning)
           b.fire3 -= dt / diffOf().fire;
-          if (b.fire3 <= 0) {
-            b.fire3 = (phase === 3 ? 2.4 : 2.9) * mkCad;
-            b.shardA = (b.shardA || 0) + 0.38;
-            const n = 16;
-            for (let k = 0; k < n; k++) { if (k % 8 === 3) continue; eShoot(run2, b.x, b.y, b.shardA + k * TAU / n, spd * 0.72, 12); }
+          if (b.fire3 <= 0 && !run2.rotBeams.some((rb) => rb.t <= rb.warn)) {
+            b.fire3 = (phase === 3 ? 2.6 : 3.0) * mkCad;
+            b.shardA = (b.shardA || 0) + 0.65;
+            for (let k = 0; k < 6; k++) eShoot(run2, b.x, b.y, b.shardA + (k - 2.5) * 0.28, spd * 0.72, 11);
           }
         }
       }
+
     } else if (b.btype === "leviathan") {
-      // Boss 4: Gravity Leviathan (Singularity Maw)
-      b.x += b.vx * dt * 0.85;
-      if (b.x < 90) { b.x = 90; b.vx = Math.abs(b.vx); }
-      if (b.x > run2.w - 90) { b.x = run2.w - 90; b.vx = -Math.abs(b.vx); }
-      b.y = 130 + Math.sin(b.t * 0.9) * 14;
+      // Boss 4: Gravity Leviathan — Singularity Pull-Wells & Wide-Gate Plasma Curtains
+      b.x += b.vx * dt * 0.8;
+      if (b.x < 92) { b.x = 92; b.vx = Math.abs(b.vx); }
+      if (b.x > run2.w - 92) { b.x = run2.w - 92; b.vx = -Math.abs(b.vx); }
+      b.y = 130 + Math.sin(b.t * 0.85) * 12;
       if (useP1) {
         b.fire -= dt / diffOf().fire;
         if (b.fire <= 0) {
-          b.fire = 1.35 * fast;
-          const n = 12 + phase * 2 + mkExtra;
-          for (let k = 0; k < n; k++) eShoot(run2, b.x, b.y, b.spin + k * TAU / n, spd * 0.76, 12);
+          b.fire = 1.75 * fast;
+          // 7-bullet Rotating Crescent Wave with a wide 140° open side
+          const arcStart = b.spin;
+          for (let k = 0; k < 7; k++) eShoot(run2, b.x, b.y, arcStart + k * 0.34, spd * 0.74, 11);
         }
-        b.fire4 = (b.fire4 || 1.2) - dt;
+        b.fire4 = (b.fire4 || 1.4) - dt;
         if (b.fire4 <= 0 && run2.wells.length < (phase === 3 ? 2 : 1)) {
-          b.fire4 = 4.6 * mkCad;
-          run2.wells.push({ x: rnd(70, run2.w - 70), y: rnd(run2.h * 0.38, run2.h * 0.65), rad: 185, str: 145 * mkb, t: 0, life: 5.0 });
+          b.fire4 = 5.4 * mkCad;
+          const wx = run2.wells.length === 0 ? rnd(80, run2.w - 80) : (run2.wells[0].x < run2.w / 2 ? rnd(run2.w * 0.58, run2.w - 75) : rnd(75, run2.w * 0.42));
+          run2.wells.push({ x: wx, y: rnd(run2.h * 0.40, run2.h * 0.62), rad: 175, str: 115 * mkb, t: 0, life: 5.2 });
           pop(run2, b.x, b.y + 54, "GRAVITY WELL", "#c27dff", 13);
           sfx("sine", 240, 110, 0.5, 0.08);
         }
@@ -1918,54 +2032,69 @@ function drawAlly(c, a, tt) {
       if (useP2) {
         b.fire2 -= dt / diffOf().fire;
         if (b.fire2 <= 0) {
-          b.fire2 = 2.0 * fast;
-          const gap = Math.floor(rnd(1, 7));
-          for (let k = 0; k < 9; k++) {
-            if (k === gap || k === gap + 1) continue;
-            const sx = 24 + k * ((run2.w - 48) / 8);
-            eShoot(run2, sx, b.y + 28, Math.PI / 2, spd * 0.85, 13);
+          b.fire2 = 2.4 * fast;
+          // Horizontal Plasma Curtain with a guaranteed wide 3-slot safe gate
+          const slots = 10;
+          const gap = Math.floor(rnd(1, slots - 3));
+          b.lastGap = gap;
+          for (let k = 0; k < slots; k++) {
+            if (k >= gap && k <= gap + 2) continue;
+            const sx = 22 + k * ((run2.w - 44) / (slots - 1));
+            eShoot(run2, sx, b.y + 28, Math.PI / 2, spd * 0.78, 12);
           }
         }
         b.fire3 -= dt / diffOf().fire;
-        if (b.fire3 <= 0 && run2.mines.length < 36) {
-          b.fire3 = 3.2 * mkCad;
-          for (let k = 0; k < 3; k++) run2.mines.push({ x: rnd(44, run2.w - 44), y: rnd(run2.h * 0.42, run2.h * 0.72), r: 10, hp: 15, life: 5.5, arm: 0.65, shrapnel: true, amber: true });
-          pop(run2, b.x, b.y + 56, "MINE CLUSTER", "#ffaa22", 12);
+        if (b.fire3 <= 0 && run2.mines.length < 24) {
+          b.fire3 = 3.8 * mkCad;
+          const safeX = 22 + ((b.lastGap || 4) + 1) * ((run2.w - 44) / 9);
+          for (let k = 0; k < 2; k++) {
+            let mx = rnd(48, run2.w - 48);
+            if (Math.abs(mx - safeX) < 56) mx = clamp(mx + (mx < run2.w / 2 ? 75 : -75), 48, run2.w - 48);
+            run2.mines.push({ x: mx, y: rnd(run2.h * 0.44, run2.h * 0.68), r: 10, hp: 14, life: 5.5, arm: 0.75, shrapnel: true, amber: true });
+          }
+          pop(run2, b.x, b.y + 56, "VOID MINES", "#ffaa22", 12);
         }
       }
+
     } else {
-      // Boss 5: Tempest Carrier (Valkyrie Prime)
-      b.x += b.vx * dt * 1.15;
+      // Boss 5: Tempest Carrier — Synchronized Escort Wings, Wing-Blade Corridors & Tracking Missiles
+      b.x += b.vx * dt * 1.05;
       if (b.x < 95) { b.x = 95; b.vx = Math.abs(b.vx); }
       if (b.x > run2.w - 95) { b.x = run2.w - 95; b.vx = -Math.abs(b.vx); }
-      b.y = 122 + Math.sin(b.t * 1.1) * 12;
+      b.y = 122 + Math.sin(b.t * 1.05) * 11;
       if (useP1) {
         b.fire -= dt / diffOf().fire;
         if (b.fire <= 0) {
-          b.fire = 1.15 * fast;
-          const a = aim(run2, b.x, b.y + 18);
-          for (let k = -2; k <= 2; k++) eShoot(run2, b.x, b.y + 20, a + k * 0.16, spd * 1.05, 12);
+          b.fire = 1.55 * fast;
+          // Twin-wing sweeping chevrons leaving clean center & outer dodge lanes
+          for (const sd of [-1, 1]) {
+            const ox = sd * 44;
+            for (let k = -1; k <= 1; k++) eShoot(run2, b.x + ox, b.y + 18, Math.PI / 2 + sd * 0.16 + k * 0.14, spd * 0.92, 11);
+          }
         }
-        b.fire4 = (b.fire4 || 1.6) - dt;
-        if (b.fire4 <= 0 && run2.enemies.length < 14) {
-          b.fire4 = 4.4 * mkCad;
-          for (const sd of [-1, 1]) { const sc = mkEnemy(run2, "sdrone", b.x + sd * 44, b.y + 18, sd * 60); run2.enemies.push(sc); }
+        b.fire4 = (b.fire4 || 1.8) - dt;
+        if (b.fire4 <= 0 && run2.enemies.length < 12) {
+          b.fire4 = 5.2 * mkCad;
+          for (const sd of [-1, 1]) { const sc = mkEnemy(run2, "sdrone", b.x + sd * 46, b.y + 18, sd * 55); run2.enemies.push(sc); }
           pop(run2, b.x, b.y + 48, "ESCORT WING", "#ff5c8a", 12);
         }
       }
       if (useP2) {
+        // Alternate cleanly between Tracking Missiles and Parallel Wing-Blade Corridors
         b.fire2 -= dt / diffOf().fire;
         if (b.fire2 <= 0) {
-          b.fire2 = 2.6 * mkCad;
-          for (const sd of [-1, 1]) spawnEMissile(run2, b.x + sd * 38, b.y + 16, Math.PI / 2 + sd * 0.4, 215 * mkb, 19);
-          pop(run2, b.x, b.y + 52, "CLUSTER MISSILES", "#ff5c8a", 12);
-        }
-        run2.teleCd -= dt / diffOf().fire;
-        if (run2.teleCd <= 0) {
-          run2.teleCd = (phase === 3 ? 2.4 : 3.1) * mkCad;
-          const a = aim(run2, b.x, b.y);
-          for (const ox of [-42, 42]) run2.tele.push({ x: b.x + ox, y: b.y + 20, ox, oy: 20, follow: b, ang: a, w: 18, t: 0.9, lock: 0.3, track: true, lance: true });
-          sfx("sine", 1100, 1700, 0.35, 0.04);
+          b.seq = (b.seq || 0) + 1;
+          if (b.seq % 2 === 1) {
+            b.fire2 = (phase === 3 ? 2.4 : 2.9) * mkCad;
+            for (const sd of [-1, 1]) spawnEMissile(run2, b.x + sd * 40, b.y + 16, Math.PI / 2 + sd * 0.45, 195 * mkb, 16);
+            pop(run2, b.x, b.y + 52, "CLUSTER MISSILES", "#ff5c8a", 12);
+          } else {
+            b.fire2 = (phase === 3 ? 2.6 : 3.2) * mkCad;
+            const a = clamp(aim(run2, b.x, b.y), Math.PI / 2 - 0.35, Math.PI / 2 + 0.35);
+            for (const ox of [-46, 46]) run2.tele.push({ x: b.x + ox, y: b.y + 20, ox, oy: 20, follow: b, ang: a, w: 15, t: 1.05, lock: 0.35, track: true, lance: true });
+            pop(run2, b.x, b.y + 52, "WING BLADES", "#ff8fb0", 12);
+            sfx("sine", 1100, 1700, 0.35, 0.04);
+          }
         }
       }
     }
@@ -1977,7 +2106,7 @@ function drawAlly(c, a, tt) {
       const sdmg = dmg * (0.22 + 0.12 * aoeLv);
       run2.parts.push({ x, y, vx: 0, vy: 0, life: 0.24, max: 0.24, size: rad, color: "#ff9b42", kind: "ring" });
       for (const o of run2.enemies) {
-        if (o !== e && o.hp > 0 && dist2(x, y, o.x, o.y) < (rad + o.r) * (rad + o.r)) damageEnemy(run2, o, sdmg, false);
+        if (o !== e && isTargetable(o) && dist2(x, y, o.x, o.y) < (rad + o.r) * (rad + o.r)) damageEnemy(run2, o, sdmg, false);
       }
     }
     const chainLv = (crit ? (run2.pas.chain || 0) : 0) + (isRail ? (save.tech.railarc || 0) : 0);
@@ -1988,7 +2117,7 @@ function drawAlly(c, a, tt) {
       for (let k = 0; k < Math.min(3, chainLv); k++) {
         let best = null, bd = 155 * 155;
         for (const o of run2.enemies) {
-          if (o.hp <= 0 || hit.includes(o)) continue;
+          if (!isTargetable(o) || hit.includes(o)) continue;
           const d = dist2(from.x, from.y, o.x, o.y);
           if (d < bd) { bd = d; best = o; }
         }
@@ -2019,7 +2148,7 @@ function drawAlly(c, a, tt) {
           const bx = beams === 1 ? run2.px : run2.px + (k - (beams - 1) / 2) * 34;
           run2.beams.push({ x: bx, w: wdt, t: 0.22 });
           for (const e of run2.enemies) {
-            if (e.hp > 0 && e.y < run2.py && Math.abs(e.x - bx) < wdt / 2 + e.r * 0.75) {
+            if (isTargetable(e) && e.y < run2.py && Math.abs(e.x - bx) < wdt / 2 + e.r * 0.75) {
               const r = rollDmg(run2, 44 * (1 + (l >= 3 ? 0.3 : 0) + (l >= 4 ? 0.22 : 0)));
               damageEnemy(run2, e, r.d, r.crit, true);
               triggerHitMods(run2, e, e.x, e.y, r.d, r.crit, true);
@@ -2077,7 +2206,7 @@ function drawAlly(c, a, tt) {
           let best = null;
           let bd = range * range;
           for (const e of run2.enemies) {
-            if (e.hp <= 0 || hit.includes(e)) continue;
+            if (!isTargetable(e) || hit.includes(e)) continue;
             const d = dist2(from.x, from.y, e.x, e.y);
             if (d < bd) {
               bd = d;
@@ -2109,7 +2238,7 @@ function drawAlly(c, a, tt) {
           const bx = beams === 1 ? run2.px : run2.px + (k - (beams - 1) / 2) * 46;
           run2.beams.push({ x: bx, w: wdt, t: 0.28 });
           for (const e of run2.enemies) {
-            if (e.hp > 0 && e.y < run2.py && Math.abs(e.x - bx) < wdt / 2 + e.r * 0.7) {
+            if (isTargetable(e) && e.y < run2.py && Math.abs(e.x - bx) < wdt / 2 + e.r * 0.7) {
               const r = rollDmg(run2, 55 * (1 + (l >= 3 ? 0.4 : 0) + (l >= 5 ? 0.4 : 0)));
               damageEnemy(run2, e, r.d, r.crit, true);
             }
@@ -2129,16 +2258,7 @@ function drawAlly(c, a, tt) {
       if (d.cd > 0) return;
       const dx = run2.px + Math.cos(d.a + i * TAU / Math.max(1, run2.drones.length)) * 46;
       const dy = run2.py + Math.sin(d.a + i * TAU / Math.max(1, run2.drones.length)) * 46;
-      let best = null;
-      let bd = 330 * 330;
-      for (const e of run2.enemies) {
-        if (e.hp <= 0) continue;
-        const q = dist2(dx, dy, e.x, e.y);
-        if (q < bd) {
-          bd = q;
-          best = e;
-        }
-      }
+      const best = pickHomingTarget(run2, dx, dy, 330 * 330, null, 330 * 330);
       if (!best) {
         d.cd = 0.2;
         return;
@@ -2156,7 +2276,7 @@ function drawAlly(c, a, tt) {
         const R = (l >= 5 ? 230 : l >= 2 ? 170 : 130) * (run2.ship === "bastion" ? 1.15 : 1) * (1 + 0.15 * (save.tech.dronesyn || 0));
         run2.novas.push({ r: R, t: 0.45 });
         const dmg = 30 * (1 + (l >= 3 ? 0.5 : 0) + (l >= 5 ? 0.6 : 0)) * run2.blastMul;
-        for (const e of run2.enemies) if (e.hp > 0 && dist2(run2.px, run2.py, e.x, e.y) < (R + e.r) * (R + e.r)) damageEnemy(run2, e, dmg * (1 + 0.08 * tsum("fire", "fire2", "fire3")), false);
+        for (const e of run2.enemies) if (isTargetable(e) && dist2(run2.px, run2.py, e.x, e.y) < (R + e.r) * (R + e.r)) damageEnemy(run2, e, dmg * (1 + 0.08 * tsum("fire", "fire2", "fire3")), false);
         run2.eshots = run2.eshots.filter((s) => dist2(run2.px, run2.py, s.x, s.y) > R * R);
         run2.shake = Math.max(run2.shake, 1.8);
         sfx("sine", 120, 900, 0.45, 0.12);
@@ -2268,7 +2388,7 @@ function drawAlly(c, a, tt) {
     // Spawn mid-wave miniboss or recurring rival Vex
     if (run2.mutator !== "boss" && !run2.miniSpawned && run2.wave >= 2 && run2.spawned >= Math.floor(run2.quota * 0.5)) {
       run2.miniSpawned = true;
-      if (run2.wave % 3 === 2) {
+      if (run2.wave % SECTOR_WAVES === 3) {
         run2.vexCount++;
         const vx = mkEnemy(run2, "vex", run2.w / 2, -45, 0);
         run2.enemies.push(vx); run2.mini = vx;
@@ -2279,8 +2399,8 @@ function drawAlly(c, a, tt) {
           : "Encounter #" + totalVex + " — full crimson arsenal. Survive this!";
         radioMsg(run2, "VEX", vMsg, "#ff4d6d", 3.8);
         sfx("sawtooth", 240, 620, 0.3, 0.08);
-      } else if (run2.wave >= 4) {
-        const mkKind = MINIBOSS_IDS[Math.floor((run2.wave - 4) / 3) % MINIBOSS_IDS.length];
+      } else if (run2.wave >= 6 && run2.wave % SECTOR_WAVES === 2) {
+        const mkKind = MINIBOSS_IDS[Math.floor((run2.wave - 6) / SECTOR_WAVES) % MINIBOSS_IDS.length];
         const mb = mkEnemy(run2, mkKind, run2.w / 2, -45, 0);
         run2.enemies.push(mb); run2.mini = mb;
         pop(run2, run2.w / 2, 110, "MINIBOSS: " + MINIBOSSES[mkKind].name.toUpperCase(), MINIBOSSES[mkKind].color, 14);
@@ -2335,8 +2455,7 @@ function drawAlly(c, a, tt) {
         }
         a.fire -= dt;
         if (a.fire <= 0) {
-          let best = null, bd = 1e9;
-          for (const e of run2.enemies) { if (e.hp > 0 && e.kind !== "asteroid") { const d = dist2(a.x, a.y, e.x, e.y); if (d < bd) { bd = d; best = e; } } }
+          const best = pickHomingTarget(run2, a.x, a.y, 1e9, null, 1e9);
           if (best) {
             const ang = Math.atan2(best.y - a.y, best.x - a.x);
             const r = rollDmg(run2, 9 + run2.wave * 1.2);
@@ -2360,15 +2479,26 @@ function drawAlly(c, a, tt) {
       if (run2.spawnT <= 0) {
         spawnOne(run2);
         run2.spawned++;
-        run2.spawnT = Math.max(0.24, (run2.mutator === "swarm" ? 0.4 : 0.68) - run2.wave * 0.032) * rnd(0.7, 1.25);
+        const baseIv = run2.mutator === "swarm" ? 0.46 : (run2.wave <= 2 ? 0.82 : 0.72);
+        const breather = run2.spawned % 9 === 0 ? 1.35 : 0;
+        run2.spawnT = Math.max(0.22, baseIv - (run2.wave - 1) * 0.032) * rnd(0.75, 1.22) + breather;
       }
     }
     if (run2.mutator === "asteroids" && run2.spawned < run2.quota) {
       run2.astT -= dt;
       if (run2.astT <= 0) {
-        run2.astT = rnd(0.9, 1.8);
-        const a = mkEnemy(run2, "asteroid", rnd(30, run2.w - 30), -40, rnd(-25, 25));
-        run2.enemies.push(a);
+        run2.astT = rnd(1.8, 3.0);
+        const activeAst = run2.enemies.filter((x) => x.kind === "asteroid" && x.hp > 0);
+        const bigAst = activeAst.filter((x) => (x.astStage || 1) >= 2).length;
+        if (activeAst.length < 6 && bigAst < 4) {
+          let ax = rnd(36, run2.w - 36);
+          for (let tries = 0; tries < 6; tries++) {
+            const cand = rnd(36, run2.w - 36);
+            if (!activeAst.some((o) => o.y < 160 && Math.abs(o.x - cand) < 70)) { ax = cand; break; }
+          }
+          const a = mkEnemy(run2, "asteroid", ax, -42, rnd(-20, 20));
+          run2.enemies.push(a);
+        }
       }
     }
     if (run2.mutator === "crossfire") {
@@ -2389,8 +2519,8 @@ function drawAlly(c, a, tt) {
           e.y += e.vy * dt;
           if (e.flank) { e.x += e.flank * 55 * dt + Math.sin(e.t * 2 + e.ph) * 20 * dt; e.vx = e.flank; }
           else e.x += Math.sin(e.t * 2 + e.ph) * 30 * dt;
-          e.fire -= dt / diffOf().fire;
-          if (e.fire <= 0 && e.y > 20 && e.y < run2.py - 80) { e.fire = rnd(2.0, 3.0); eShoot(run2, e.x, e.y + 10, aim(run2, e.x, e.y), eShotSpd(run2, 200), 8); }
+          e.fire -= dt / (diffOf().fire * waveFireMul(run2.wave));
+          if (e.fire <= 0 && e.y > 20 && e.y < run2.py - 80) { e.fire = rnd(2.1, 3.1); eShoot(run2, e.x, e.y + 10, aim(run2, e.x, e.y), eShotSpd(run2, 195), 8); }
           break;
         case "sniper": {
           if (e.y < run2.h * 0.14) e.y += e.vy * dt;
@@ -2429,30 +2559,30 @@ function drawAlly(c, a, tt) {
             if (e.smoke <= 0 && run2.parts.length < 80) { e.smoke = 0.16; run2.parts.push({ x: e.x + rnd(-4, 4), y: e.y - 6, vx: rnd(-12, 12), vy: rnd(-50, -25), life: 0.7, max: 0.7, size: rnd(3, 5), color: Math.random() < 0.3 ? "#ff8a3d" : "#6b6b78", kind: "dot" }); }
             break;
           }
-          if (b.y < 60) break;
+          if (b.y < 60 || (e.hardpoint && !e.active)) break;
           if (e.role === "mines") {
-            e.mineCd = (e.mineCd === undefined ? 3.2 : e.mineCd) - dt / diffOf().fire;
-            if (e.mineCd <= 0 && run2.mines.length < 30) {
-              e.mineCd = run2.bossPhase === 3 ? 3.0 : 4.0;
-              for (const sd of [-1, 1]) run2.mines.push({ x: clamp(e.x + sd * 14, 24, run2.w - 24), y: e.y + 18, vy: 34, r: 9, hp: 15, life: 7.5, arm: 0.7, shrapnel: true, amber: true });
-              pop(run2, e.x, e.y + 30, "MINES", "#ffaa22", 11);
+            e.mineCd = (e.mineCd === undefined ? 2.4 : e.mineCd) - dt / diffOf().fire;
+            if (e.mineCd <= 0 && run2.mines.length < 18) {
+              e.mineCd = run2.bossPhase === 3 ? 4.0 : 4.8;
+              run2.mines.push({ x: clamp(e.x, 28, run2.w - 28), y: e.y + 18, vy: 36, r: 9, hp: 14, life: 7.2, arm: 0.75, shrapnel: true, amber: true });
+              pop(run2, e.x, e.y + 30, "MINE", "#ffaa22", 11);
               sfx("sine", 320, 180, 0.12, 0.04);
             }
           }
           e.fire -= dt / diffOf().fire;
           if (e.fire <= 0) {
-            if (run2.bossPhase === 2) { e.fire = 0.5; break; }
-            e.fire = run2.bossPhase === 3 ? 1.3 : 1.8;
+            if (b.sweeping) { e.fire = 0.6; break; }
+            e.fire = run2.bossPhase === 3 ? 2.1 : 2.5;
             const a = aim(run2, e.x, e.y);
-            for (let k = -1; k <= 1; k++) eShoot(run2, e.x, e.y + 10, a + k * 0.22, eShotSpd(run2, 210), 11);
+            eShoot(run2, e.x, e.y + 12, a, eShotSpd(run2, 185), 10);
           }
           break;
         }
         case "weaver":
           e.y += e.vy * dt;
           e.x += Math.cos(e.t * 2.6 + e.ph) * 150 * dt;
-          e.fire -= dt / diffOf().fire;
-          if (run2.wave >= 1 && e.fire <= 0 && e.y > 10 && e.y < run2.py - 120) { e.fire = rnd(2.6, 3.8); const a = aim(run2, e.x, e.y); for (let k = -1; k <= 1; k += 2) eShoot(run2, e.x, e.y + 8, a + k * 0.25, eShotSpd(run2, 190), 8); }
+          e.fire -= dt / (diffOf().fire * waveFireMul(run2.wave));
+          if (run2.wave >= 1 && e.fire <= 0 && e.y > 10 && e.y < run2.py - 120) { e.fire = rnd(2.6, 3.8); const a = aim(run2, e.x, e.y); for (let k = -1; k <= 1; k += 2) eShoot(run2, e.x, e.y + 8, a + k * 0.25, eShotSpd(run2, 188), 8); }
           break;
         case "frag":
           e.y += e.vy * dt;
@@ -2466,9 +2596,9 @@ function drawAlly(c, a, tt) {
         case "gunship":
           if (e.y < run2.h * 0.22) e.y += e.vy * dt;
           else e.x += Math.sin(e.t * 0.8 + e.ph) * 60 * dt;
-          e.fire -= dt / diffOf().fire;
+          e.fire -= dt / (diffOf().fire * waveFireMul(run2.wave));
           if (e.fire <= 0 && e.y > 0) {
-            e.fire = rnd(1.5, 2.1) * (run2.wave >= 2 ? 1 : 1.3);
+            e.fire = rnd(1.6, 2.2) * (run2.wave >= 3 ? 1 : 1.25);
             const a = aim(run2, e.x, e.y);
             for (let k = -1; k <= 1; k++) eShoot(run2, e.x, e.y + 12, a + k * 0.26, eShotSpd(run2, 210), 10);
           }
@@ -2619,7 +2749,7 @@ function drawAlly(c, a, tt) {
         if (e.kind === "asteroid") { e.y = -e.r - 30 - Math.random() * 40; e.wraps = (e.wraps || 0) + 1; }
         else e.hp = 0;
       }
-      if (e.hp > 0 && e.kind !== "boss" || e.kind === "boss" && e.hp > 0) {
+      if (isTargetable(e)) {
         const rr = e.r * 0.8 + run2.hitR;
         if (dist2(e.x, e.y, run2.px, run2.py) < rr * rr) {
           hurtPlayer(run2, e.dmg);
@@ -2635,12 +2765,7 @@ function drawAlly(c, a, tt) {
     const extraShots = [];
     for (const s of run2.pshots) {
       if (homLv > 0 && s.primary) {
-        let best = null, bd = homRange2;
-        for (const e of run2.enemies) {
-          if (e.hp <= 0 || e.kind === "asteroid" || e === s.lastHit) continue;
-          const d = dist2(s.x, s.y, e.x, e.y);
-          if (d < bd) { bd = d; best = e; }
-        }
+        const best = pickHomingTarget(run2, s.x, s.y, homRange2, s.lastHit, Math.max(homRange2, 320 * 320));
         if (best) {
           const spd = Math.hypot(s.vx, s.vy) || 640;
           const cur = Math.atan2(s.vy, s.vx);
@@ -2672,7 +2797,7 @@ function drawAlly(c, a, tt) {
       }
       if (hitHazard) continue;
       for (const e of run2.enemies) {
-        if (e.hp <= 0 || e === s.lastHit) continue;
+        if (!isTargetable(e) || e === s.lastHit) continue;
         const rr = e.r + s.r;
         if (dist2(s.x, s.y, e.x, e.y) < rr * rr) {
           damageEnemy(run2, e, s.dmg, s.crit);
@@ -2687,7 +2812,7 @@ function drawAlly(c, a, tt) {
           burst(run2, s.x, s.y, "#bfefff", 2, 80, 0.2, 2);
           if (s.bounces > 0) {
             let nb = null, nbd = 220 * 220;
-            for (const o of run2.enemies) { if (o !== e && o.hp > 0) { const d = dist2(s.x, s.y, o.x, o.y); if (d < nbd) { nbd = d; nb = o; } } }
+            for (const o of run2.enemies) { if (o !== e && isTargetable(o)) { const d = dist2(s.x, s.y, o.x, o.y); if (d < nbd) { nbd = d; nb = o; } } }
             if (nb) { const spd = Math.hypot(s.vx, s.vy) || 640; const a = Math.atan2(nb.y - s.y, nb.x - s.x); s.vx = Math.cos(a) * spd; s.vy = Math.sin(a) * spd; s.bounces--; s.lastHit = e; break; }
           }
           if (s.pierce > 0) { s.pierce--; s.lastHit = e; }
@@ -2702,24 +2827,7 @@ function drawAlly(c, a, tt) {
     run2.pshots = run2.pshots.filter((s) => s.y > -20 && s.y < run2.h + 20 && s.x > -20 && s.x < run2.w + 20);
     for (const m of run2.missiles) {
       m.life -= dt;
-      let best = null;
-      let bd = 1e9;
-      for (const e of run2.enemies) {
-        if (e.hp <= 0 || e.kind === "asteroid") continue;
-        const q = dist2(m.x, m.y, e.x, e.y);
-        if (q < bd) {
-          bd = q;
-          best = e;
-        }
-      }
-      if (!best) for (const e of run2.enemies) {
-        if (e.hp <= 0) continue;
-        const q = dist2(m.x, m.y, e.x, e.y);
-        if (q < bd) {
-          bd = q;
-          best = e;
-        }
-      }
+      const best = pickHomingTarget(run2, m.x, m.y, 1e9, null, 1e9);
       const sp = Math.hypot(m.vx, m.vy);
       if (best) {
         const want = Math.atan2(best.y - m.y, best.x - m.x);
@@ -2740,12 +2848,12 @@ function drawAlly(c, a, tt) {
         run2.parts.push({ x: m.x, y: m.y, vx: rnd(-10, 10), vy: rnd(-10, 10), life: 0.35, max: 0.35, size: 2.5, color: "#ffd28a", kind: "dot" });
       }
       for (const e of run2.enemies) {
-        if (e.hp <= 0) continue;
+        if (!isTargetable(e)) continue;
         const rr = e.r + 4;
         if (dist2(m.x, m.y, e.x, e.y) < rr * rr) {
           const splash = (auxLv(run2, "missiles") >= 4 ? 62 : 46) * (run2.ship === "bastion" ? 1.2 : 1);
           damageEnemy(run2, e, m.dmg, false);
-          for (const o of run2.enemies) if (o !== e && o.hp > 0 && dist2(m.x, m.y, o.x, o.y) < (splash + o.r) * (splash + o.r)) damageEnemy(run2, o, m.dmg * 0.5, false);
+          for (const o of run2.enemies) if (o !== e && isTargetable(o) && dist2(m.x, m.y, o.x, o.y) < (splash + o.r) * (splash + o.r)) damageEnemy(run2, o, m.dmg * 0.5, false);
           burst(run2, m.x, m.y, "#ff9f43", 14, 170, 0.45, 4);
           run2.parts.push({ x: m.x, y: m.y, vx: 0, vy: 0, life: 0.3, max: 0.3, size: splash, color: "#ffcf8a", kind: "ring" });
           sfx("boom", 800, 100, 0.25, 0.08);
@@ -2825,7 +2933,7 @@ function drawAlly(c, a, tt) {
         run2.empT = 1.2;
         const R = 120;
         run2.eshots = run2.eshots.filter((sh) => dist2(sh.x, sh.y, run2.px, run2.py) > R * R);
-        for (const e of run2.enemies) if (e.hp > 0 && dist2(e.x, e.y, run2.px, run2.py) < (R + e.r) * (R + e.r)) damageEnemy(run2, e, 10 * (1 + 0.08 * tsum("fire", "fire2", "fire3")), false);
+        for (const e of run2.enemies) if (isTargetable(e) && dist2(e.x, e.y, run2.px, run2.py) < (R + e.r) * (R + e.r)) damageEnemy(run2, e, 10 * (1 + 0.08 * tsum("fire", "fire2", "fire3")), false);
         run2.novas.push({ r: R, t: 0.35 });
         sfx("sine", 200, 800, 0.2, 0.05);
       }
@@ -2990,7 +3098,7 @@ function drawAlly(c, a, tt) {
     }
     for (const e of run2.enemies) {
       drawEnemy(c, e, tt);
-      if (e.kind === "turret" && e.hardpoint && !e.wreck && e.hp > 0) {
+      if (e.kind === "turret" && e.hardpoint && e.active && !e.wreck && e.hp > 0) {
         const bw2 = 34, bx2 = e.x - bw2 / 2, by2 = e.y - e.r - 12;
         c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(bx2, by2, bw2, 4);
         c.fillStyle = e.role === "mines" ? "#ffaa22" : "#ff5d73";
@@ -3175,13 +3283,11 @@ function drawAlly(c, a, tt) {
     }
     if (run2.boss && run2.boss.hp > 0 && run2.boss.btype === "dread" && run2.boss.sweeping && run2.boss.sweepT > 0) {
       const b = run2.boss;
-      for (const sd of [-1, 1]) {
-        const bx = b.x + sd * 34, by = b.y + 24;
-        c.strokeStyle = "rgba(255,120,60,0.35)"; c.lineWidth = 30;
-        c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + Math.cos(b.beamAng) * 1300, by + Math.sin(b.beamAng) * 1300); c.stroke();
-        c.strokeStyle = "#ffe0b0"; c.lineWidth = 6;
-        c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + Math.cos(b.beamAng) * 1300, by + Math.sin(b.beamAng) * 1300); c.stroke();
-      }
+      const bx = b.x - 62, by = b.y + 18;
+      c.strokeStyle = "rgba(255,120,60,0.34)"; c.lineWidth = 26;
+      c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + Math.cos(b.beamAng) * 1300, by + Math.sin(b.beamAng) * 1300); c.stroke();
+      c.strokeStyle = "#ffe0b0"; c.lineWidth = 5;
+      c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + Math.cos(b.beamAng) * 1300, by + Math.sin(b.beamAng) * 1300); c.stroke();
     }
     for (const kd of run2.keyDrops) {
       c.save(); c.translate(kd.x, kd.y); c.rotate(Math.sin(tt * 4 + kd.t) * 0.25);
