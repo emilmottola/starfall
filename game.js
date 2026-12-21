@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.8';
+const VERSION = 'v0.9';
 const SECTOR_WAVES = 4;
 let selectedTechId = 'fire';
 let mode = 'splash';
@@ -58,41 +58,41 @@ const TECH_TIERS = [
 ];
 const TECH = [
   // Weapons branch (up)
-  { id: "fire", tier: 1, group: "Weapons", name: "Firepower I", max: 1, costs: [35], keyCosts: [0], req: {}, desc: "+8% damage to all weapons" },
-  { id: "rate", tier: 2, group: "Weapons", name: "Fire Rate I", max: 1, costs: [50], keyCosts: [0], req: { fire: 1 }, desc: "+6% fire rate to all weapons" },
-  { id: "crit", tier: 2, group: "Weapons", name: "Crit Edge I", max: 1, costs: [55], keyCosts: [0], req: { fire: 1 }, desc: "+4% critical hit chance" },
-  { id: "fire2", tier: 2, group: "Weapons", name: "Firepower II", max: 1, costs: [75], keyCosts: [0], req: { fire: 1 }, desc: "+8% damage to all weapons" },
-  { id: "rate2", tier: 3, group: "Weapons", name: "Fire Rate II", max: 1, costs: [105], keyCosts: [1], req: { rate: 1 }, desc: "+6% fire rate to all weapons" },
-  { id: "crit2", tier: 3, group: "Weapons", name: "Crit Edge II", max: 1, costs: [110], keyCosts: [1], req: { crit: 1 }, desc: "+4% critical hit chance" },
-  { id: "railarc", tier: 3, group: "Weapons", name: "Railgun Arc Shockwave", max: 2, costs: [120, 240], keyCosts: [1, 2], req: { rate: 1 }, desc: "Piercing Rail beams widen & discharge chain lightning on pierce (per rank)" },
-  { id: "aoe", tier: 3, group: "Weapons", name: "Plasma Detonation", max: 2, costs: [110, 210], keyCosts: [1, 2], req: { fire2: 1 }, desc: "Primary & rail hits trigger explosive AoE splash radius (per rank)" },
-  { id: "aoe2", tier: 4, group: "Weapons", name: "Plasma Detonation II", max: 1, costs: [340], keyCosts: [2], req: { aoe: 2 }, desc: "Primary & rail hits trigger a wider explosive AoE splash" },
-  { id: "fire3", tier: 3, group: "Weapons", name: "Firepower III", max: 2, costs: [130, 210], keyCosts: [0, 1], req: { fire2: 1 }, desc: "+8% damage to all weapons per rank" },
-  { id: "choke", tier: 3, group: "Weapons", name: "Spread Choke & Shrapnel", max: 2, costs: [120, 240], keyCosts: [1, 2], req: { fire2: 1 }, desc: "Tri-Spread fires tighter high-impact bursts & splits shrapnel on hit (per rank)" },
-  { id: "start", tier: 4, group: "Weapons", name: "Starting Weapon Lv", max: 2, costs: [220, 480], keyCosts: [2, 3], req: { aoe: 1 }, desc: "Primary weapon starts +1 level higher per rank" },
+  { id: "fire", tier: 1, group: "Weapons", name: "Firepower I", max: 1, costs: [140], keyCosts: [0], req: {}, desc: "+8% damage to all weapons" },
+  { id: "rate", tier: 2, group: "Weapons", name: "Fire Rate I", max: 1, costs: [300], keyCosts: [0], req: { fire: 1 }, desc: "+6% fire rate to all weapons" },
+  { id: "crit", tier: 2, group: "Weapons", name: "Crit Edge I", max: 1, costs: [320], keyCosts: [0], req: { fire: 1 }, desc: "+4% critical hit chance" },
+  { id: "fire2", tier: 2, group: "Weapons", name: "Firepower II", max: 1, costs: [360], keyCosts: [0], req: { fire: 1 }, desc: "+8% damage to all weapons" },
+  { id: "rate2", tier: 3, group: "Weapons", name: "Fire Rate II", max: 1, costs: [560], keyCosts: [1], req: { rate: 1 }, desc: "+6% fire rate to all weapons" },
+  { id: "crit2", tier: 3, group: "Weapons", name: "Crit Edge II", max: 1, costs: [580], keyCosts: [1], req: { crit: 1 }, desc: "+4% critical hit chance" },
+  { id: "railarc", tier: 3, group: "Weapons", name: "Railgun Arc Shockwave", max: 2, costs: [600, 1050], keyCosts: [1, 2], req: { rate: 1 }, desc: "Piercing Rail beams widen & discharge chain lightning on pierce (per rank)" },
+  { id: "aoe", tier: 3, group: "Weapons", name: "Plasma Detonation", max: 2, costs: [560, 980], keyCosts: [1, 2], req: { fire2: 1 }, desc: "Primary & rail hits trigger explosive AoE splash radius (per rank)" },
+  { id: "aoe2", tier: 4, group: "Weapons", name: "Plasma Detonation II", max: 1, costs: [1400], keyCosts: [2], req: { aoe: 2 }, desc: "Primary & rail hits trigger a wider explosive AoE splash" },
+  { id: "fire3", tier: 3, group: "Weapons", name: "Firepower III", max: 2, costs: [620, 1080], keyCosts: [0, 1], req: { fire2: 1 }, desc: "+8% damage to all weapons per rank" },
+  { id: "choke", tier: 3, group: "Weapons", name: "Spread Choke & Shrapnel", max: 2, costs: [600, 1050], keyCosts: [1, 2], req: { fire2: 1 }, desc: "Tri-Spread fires tighter high-impact bursts & splits shrapnel on hit (per rank)" },
+  { id: "start", tier: 4, group: "Weapons", name: "Starting Weapon Lv", max: 2, costs: [1600, 2800], keyCosts: [2, 3], req: { aoe: 1 }, desc: "Primary weapon starts +1 level higher per rank" },
   // Defense branch (left)
-  { id: "hull", tier: 1, group: "Defense", name: "Hull I", max: 1, costs: [35], keyCosts: [0], req: {}, desc: "+12 max hull" },
-  { id: "shieldcap", tier: 2, group: "Defense", name: "Shield Cap I", max: 1, costs: [45], keyCosts: [0], req: { hull: 1 }, desc: "+8 max shield" },
-  { id: "hull2", tier: 2, group: "Defense", name: "Hull II", max: 1, costs: [75], keyCosts: [0], req: { hull: 1 }, desc: "+12 max hull" },
-  { id: "regen", tier: 2, group: "Defense", name: "Shield Regen I", max: 1, costs: [45], keyCosts: [0], req: { hull: 1 }, desc: "+15% shield regen rate" },
-  { id: "rescue", tier: 2, group: "Defense", name: "Rescue Tech", max: 1, costs: [90], keyCosts: [1], req: { hull: 1 }, desc: "Start every run with the Distress Beacon (emergency Kestrel-7 rescue)" },
-  { id: "shieldcap2", tier: 3, group: "Defense", name: "Shield Cap II", max: 1, costs: [95], keyCosts: [1], req: { shieldcap: 1 }, desc: "+8 max shield" },
-  { id: "hull3", tier: 3, group: "Defense", name: "Hull III", max: 1, costs: [130], keyCosts: [1], req: { hull2: 1 }, desc: "+12 max hull" },
-  { id: "regen2", tier: 3, group: "Defense", name: "Shield Regen II", max: 1, costs: [95], keyCosts: [1], req: { regen: 1 }, desc: "+15% shield regen rate" },
+  { id: "hull", tier: 1, group: "Defense", name: "Hull I", max: 1, costs: [150], keyCosts: [0], req: {}, desc: "+12 max hull" },
+  { id: "shieldcap", tier: 2, group: "Defense", name: "Shield Cap I", max: 1, costs: [300], keyCosts: [0], req: { hull: 1 }, desc: "+8 max shield" },
+  { id: "hull2", tier: 2, group: "Defense", name: "Hull II", max: 1, costs: [360], keyCosts: [0], req: { hull: 1 }, desc: "+12 max hull" },
+  { id: "regen", tier: 2, group: "Defense", name: "Shield Regen I", max: 1, costs: [300], keyCosts: [0], req: { hull: 1 }, desc: "+15% shield regen rate" },
+  { id: "rescue", tier: 2, group: "Defense", name: "Rescue Tech", max: 1, costs: [420], keyCosts: [1], req: { hull: 1 }, desc: "Start every run with the Distress Beacon (emergency Kestrel-7 rescue)" },
+  { id: "shieldcap2", tier: 3, group: "Defense", name: "Shield Cap II", max: 1, costs: [540], keyCosts: [1], req: { shieldcap: 1 }, desc: "+8 max shield" },
+  { id: "hull3", tier: 3, group: "Defense", name: "Hull III", max: 1, costs: [620], keyCosts: [1], req: { hull2: 1 }, desc: "+12 max hull" },
+  { id: "regen2", tier: 3, group: "Defense", name: "Shield Regen II", max: 1, costs: [540], keyCosts: [1], req: { regen: 1 }, desc: "+15% shield regen rate" },
   // Systems branch (right)
-  { id: "magnet", tier: 1, group: "Systems", name: "Magnet I", max: 1, costs: [25], keyCosts: [0], req: {}, desc: "+20% scrap & key pickup range" },
-  { id: "homing", tier: 2, group: "Systems", name: "Homing Overclock I", max: 1, costs: [65], keyCosts: [1], req: { magnet: 1 }, desc: "Homing Optics pickups last +3s (timed buff, never permanent)" },
-  { id: "magnet2", tier: 2, group: "Systems", name: "Magnet II", max: 1, costs: [60], keyCosts: [0], req: { magnet: 1 }, desc: "+20% scrap & key pickup range" },
-  { id: "reroll", tier: 2, group: "Systems", name: "Draft Reroll I", max: 1, costs: [70], keyCosts: [0], req: { magnet: 1 }, desc: "+1 free draft reroll per wave" },
-  { id: "homing2", tier: 3, group: "Systems", name: "Homing Overclock II", max: 1, costs: [140], keyCosts: [1], req: { homing: 1 }, desc: "Homing Optics last +3s and drop 6% more often" },
-  { id: "dronesyn", tier: 3, group: "Systems", name: "Aux & Drone Synergy", max: 2, costs: [95, 185], keyCosts: [1, 1], req: { magnet2: 1 }, desc: "Faster missile lock, +25% drone speed/fire & wider EMP Nova (per rank)" },
-  { id: "reroll2", tier: 3, group: "Systems", name: "Draft Reroll II", max: 1, costs: [160], keyCosts: [1], req: { reroll: 1 }, desc: "+1 free draft reroll per wave" },
+  { id: "magnet", tier: 1, group: "Systems", name: "Magnet I", max: 1, costs: [120], keyCosts: [0], req: {}, desc: "+20% scrap & key pickup range" },
+  { id: "homing", tier: 2, group: "Systems", name: "Homing Overclock I", max: 1, costs: [340], keyCosts: [1], req: { magnet: 1 }, desc: "Homing Optics pickups last +3s (timed buff, never permanent)" },
+  { id: "magnet2", tier: 2, group: "Systems", name: "Magnet II", max: 1, costs: [300], keyCosts: [0], req: { magnet: 1 }, desc: "+20% scrap & key pickup range" },
+  { id: "reroll", tier: 2, group: "Systems", name: "Draft Reroll I", max: 1, costs: [340], keyCosts: [0], req: { magnet: 1 }, desc: "+1 free draft reroll per wave" },
+  { id: "homing2", tier: 3, group: "Systems", name: "Homing Overclock II", max: 1, costs: [600], keyCosts: [1], req: { homing: 1 }, desc: "Homing Optics last +3s and drop 6% more often" },
+  { id: "dronesyn", tier: 3, group: "Systems", name: "Aux & Drone Synergy", max: 2, costs: [520, 910], keyCosts: [1, 1], req: { magnet2: 1 }, desc: "Faster missile lock, +25% drone speed/fire & wider EMP Nova (per rank)" },
+  { id: "reroll2", tier: 3, group: "Systems", name: "Draft Reroll II", max: 1, costs: [640], keyCosts: [1], req: { reroll: 1 }, desc: "+1 free draft reroll per wave" },
   // Economy branch (down)
-  { id: "scrap", tier: 1, group: "Economy", name: "Scrap Yield I", max: 1, costs: [45], keyCosts: [0], req: {}, desc: "+10% scrap from all sources" },
-  { id: "scrap2", tier: 2, group: "Economy", name: "Scrap Yield II", max: 1, costs: [95], keyCosts: [0], req: { scrap: 1 }, desc: "+10% scrap from all sources" },
-  { id: "keyfind", tier: 2, group: "Economy", name: "Data Key Finder", max: 1, costs: [80], keyCosts: [0], req: { scrap: 1 }, desc: "Elites & minibosses have a 15% chance to drop a bonus Data Key" },
-  { id: "scrap3", tier: 3, group: "Economy", name: "Scrap Yield III", max: 1, costs: [160], keyCosts: [1], req: { scrap2: 1 }, desc: "+10% scrap from all sources" },
-  { id: "salvage", tier: 4, group: "Economy", name: "Boss & Rival Salvage", max: 2, costs: [110, 220], keyCosts: [1, 2], req: { scrap2: 1 }, desc: "+25 bonus scrap per boss/miniboss & chance for extra Data Key (per rank)" }
+  { id: "scrap", tier: 1, group: "Economy", name: "Scrap Yield I", max: 1, costs: [160], keyCosts: [0], req: {}, desc: "+10% scrap from all sources" },
+  { id: "scrap2", tier: 2, group: "Economy", name: "Scrap Yield II", max: 1, costs: [380], keyCosts: [0], req: { scrap: 1 }, desc: "+10% scrap from all sources" },
+  { id: "keyfind", tier: 2, group: "Economy", name: "Data Key Finder", max: 1, costs: [340], keyCosts: [0], req: { scrap: 1 }, desc: "Elites & minibosses have a 15% chance to drop a bonus Data Key" },
+  { id: "scrap3", tier: 3, group: "Economy", name: "Scrap Yield III", max: 1, costs: [580], keyCosts: [1], req: { scrap2: 1 }, desc: "+10% scrap from all sources" },
+  { id: "salvage", tier: 4, group: "Economy", name: "Boss & Rival Salvage", max: 2, costs: [1100, 1950], keyCosts: [1, 2], req: { scrap2: 1 }, desc: "+25 bonus scrap per boss/miniboss & chance for extra Data Key (per rank)" }
 ];
 const TECH_BY_ID = Object.fromEntries(TECH.map((t) => [t.id, t]));
 const tsum = (...ids) => ids.reduce((a, id) => a + (save.tech[id] || 0), 0);
@@ -741,6 +741,15 @@ function drawEnemy(c, e, tt) {
       poly(c, [0, 20, 14, -4, 0, -12, -14, -4]); c.fill();
       c.fillStyle = "#ff99aa"; c.beginPath(); c.ellipse(0, 4, 4.5, 8, 0, 0, TAU); c.fill();
       c.fillStyle = "#ff3b5c"; c.fillRect(-12, -24, 5, 6); c.fillRect(7, -24, 5, 6);
+      if (e.pShield > 0) {
+        c.strokeStyle = "#ff8fe0"; c.lineWidth = 3;
+        c.beginPath(); c.arc(0, 0, 34, 0, TAU); c.stroke();
+        c.strokeStyle = "rgba(255,143,224,0.55)"; c.lineWidth = 1.5;
+        c.beginPath(); c.arc(0, 0, 39 + Math.sin(e.t * 9) * 1.5, 0, TAU); c.stroke();
+      } else if (e.vphase === 2) {
+        c.strokeStyle = "rgba(255,77,46,0.7)"; c.lineWidth = 2;
+        c.beginPath(); c.arc(0, 0, 32, 0, TAU); c.stroke();
+      }
       break;
     }
     case "boss": {
@@ -1134,6 +1143,7 @@ function drawAlly(c, a, tt) {
     if (run2.pops.length > 40) run2.pops.shift();
     run2.pops.push({ x, y, text, color, life: 0.9, size: size2 });
   };
+  const SCRAP_DROP_MUL = 0.1; // v0.8 was 0.5
   const scrapMul = (run2) => diffOf().reward * (1 + 0.1 * tsum("scrap", "scrap2", "scrap3")) * (run2.mutator === "bounty" ? 1.4 : 1) * (run2.core === "salvage" ? 1.5 : 1);
   const auxLv = (run2, id) => { const a = run2.aux.find((x) => x.id === id); return a ? a.lv : 0; };
   const clearActiveBuffs = (run2, clearPickups) => {
@@ -1186,8 +1196,8 @@ function drawAlly(c, a, tt) {
   const capCost = (run2) => 18 + 5 * run2.wave + 6 * (run2.shopBuys.cap || 0);
   const chargeCost = (run2) => 40 + 10 * run2.wave + 20 * (run2.shopBuys.charge || 0);
   const dropScrap = (run2, x, y, amount) => {
-    let left = Math.round(amount * scrapMul(run2) * 0.5);
-    if (left <= 0) { if (Math.random() < amount * scrapMul(run2) * 0.5) left = 1; else return; }
+    let left = Math.round(amount * scrapMul(run2) * SCRAP_DROP_MUL); // v0.9: tighter run income
+    if (left <= 0) { if (Math.random() < amount * scrapMul(run2) * SCRAP_DROP_MUL) left = 1; else return; }
     while (left > 0) {
       const v = Math.min(left, left > 6 ? 5 : left);
       left -= v;
@@ -1221,13 +1231,15 @@ function drawAlly(c, a, tt) {
     if (isVex) {
       run2.st.rivalDefeats++;
       if (run2.mini === e) run2.mini = null;
-      dropKey(run2, e.x, e.y, 1);
+      const vKeys = (e.vl || 1) >= 4 ? 2 : 1;
+      dropKey(run2, e.x, e.y, vKeys);
+      dropScrap(run2, e.x, e.y, 22 + Math.round((e.vl || 1) * 5));
       if (run2.pups.length < 2) {
         const pk = PUP_IDS[Math.floor(Math.random() * PUP_IDS.length)];
         run2.pups.push({ x: e.x, y: e.y, vy: 50, kind: pk, t: 0 });
         run2.pupDropCd = 5.5;
       }
-      pop(run2, e.x, e.y - 34, "VEX RETREATS · +KEY", "#ff6b85", 15);
+      pop(run2, e.x, e.y - 34, "VEX DOWN · +" + vKeys + " KEY" + (vKeys > 1 ? "S" : "") + " · SCRAP CACHE", "#ff6b85", 15);
       radioMsg(run2, "VEX", "Tch — next time you won\u2019t be so lucky.", "#ff4d6d", 3.6);
     }
     if (e.kind === "pod" && run2.boss && run2.boss.btype === "hive") {
@@ -1338,6 +1350,25 @@ function drawAlly(c, a, tt) {
     if (w <= 8) return 1.0 - (w - 4) * 0.02;
     return Math.max(0.68, 0.92 - (w - 8) * 0.022);
   };
+  const VEX_PSHIELD_T = 2.6;
+  const vexPhaseShield = (run2, e) => {
+    e.phaseDone = true;
+    e.pShieldMax = Math.max(1, Math.round(e.maxHp * 0.28));
+    e.pShield = e.pShieldMax;
+    e.pShieldT = VEX_PSHIELD_T;
+    pop(run2, e.x, e.y - 34, "PHASE SHIELD!", "#ff9ad5", 15);
+    burst(run2, e.x, e.y, "#ff6bd6", 16, 170, 0.45, 3.5);
+    radioMsg(run2, "VEX", "Cute. Let's see you get through this.", "#ff4d6d", 3.2);
+    sfx("sawtooth", 300, 1100, 0.35, 0.08);
+  };
+  const vexPhase2 = (run2, e, broken) => {
+    e.pShield = 0; e.pShieldT = 0; e.vphase = 2;
+    pop(run2, e.x, e.y - 34, broken ? "SHIELD BROKEN · OVERDRIVE" : "SHIELD DOWN · OVERDRIVE", "#ff4d6d", 14);
+    burst(run2, e.x, e.y, "#ff2e4d", 18, 200, 0.5, 4);
+    run2.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: e.r * 3, color: "#ff9ad5", kind: "ring" });
+    radioMsg(run2, "VEX", "Now I'm angry. Overdrive!", "#ff4d6d", 3.0);
+    sfx("boom", 600, 90, 0.4, 0.12);
+  };
   const damageEnemy = (run2, e, dmg, crit, ap) => {
     if (!isTargetable(e)) return;
     if (e.kind === "asteroid") {
@@ -1360,6 +1391,14 @@ function drawAlly(c, a, tt) {
       }
     }
     if (e.armor > 0) dmg = Math.max(1, dmg * (1 - e.armor));
+    if (e.kind === "vex" && e.pShield > 0) {
+      // v0.9 Phase Shield: absorbs a burst, then shatters into Phase 2 Overdrive
+      const a = Math.min(e.pShield, dmg);
+      e.pShield -= a; e.flash = 0.08;
+      run2.st.damageDealt += a;
+      if (e.pShield <= 0) vexPhase2(run2, e, true);
+      return;
+    }
     if (e.kind === "boss" && e.btype === "hive") {
       if (e.carapace && !(e.carapaceExposed > 0)) dmg = Math.max(1, dmg * 0.55);
       else if (e.carapaceExposed > 0) dmg *= 1.25;
@@ -1373,6 +1412,7 @@ function drawAlly(c, a, tt) {
     }
     e.hp -= dmg;
     e.flash = 0.08;
+    if (e.kind === "vex" && !e.phaseDone && e.hp > 0 && e.hp <= e.maxHp * 0.5) vexPhaseShield(run2, e);
     if (e.hardpoint && run2.boss && run2.boss.hp > 0) {
       const bl = run2.boss;
       const bleed = dmg * 0.18 * (1 - (bl.armor || 0));
@@ -1509,7 +1549,8 @@ function drawAlly(c, a, tt) {
         const enc = vl;
         base.careerBonus = careerIn;
         base.enc = enc; base.blinkCd = 0; base.hitAcc = 0; base.fire2 = 2.6; base.fire3 = 3.8; base.warpIn = 0.9;
-        base.hp = Math.round((300 + vl * 110) * hpS); base.vy = 90; base.r = 24; base.score = 800 + vl * 200; base.scrap = 16 + vl * 4; base.elite = true; base.dmg = 26; base.fire = 1.1; base.st = 1.8; base.state = "fight"; base.tx = run2.w / 2; base.vl = vl; base.label = "RIVAL · VEX" + (vl > 1 ? " Lv." + vl : "");
+        base.hp = Math.round((500 + vl * 245) * hpS); // v0.9 ~1.75x hull
+        base.vphase = 1; base.pShield = 0; base.pShieldMax = 0; base.pShieldT = 0; base.phaseDone = false; base.vy = 90; base.r = 24; base.score = 800 + vl * 200; base.scrap = 16 + vl * 4; base.elite = true; base.dmg = 26; base.fire = 1.1; base.st = 1.8; base.state = "fight"; base.tx = run2.w / 2; base.vl = vl; base.label = "RIVAL · VEX" + (vl > 1 ? " Lv." + vl : "");
         break;
       }
       case "side":
@@ -2828,13 +2869,18 @@ function drawAlly(c, a, tt) {
         }
         case "vex": {
           if (e.y < 135) { e.y += 140 * dt; break; }
-          const vl = e.vl || 1;
+          if (e.pShield > 0) {
+            e.pShieldT -= dt;
+            if (e.pShieldT <= 0) vexPhase2(run2, e, false);
+          }
+          const p2 = e.vphase === 2;
+          const vl = (e.vl || 1) + (p2 ? 0.6 : 0);
           e.st -= dt;
           const enc = e.enc || 1;
           e.blinkCd = Math.max(0, (e.blinkCd || 0) - dt);
-          if (enc >= 3) {
+          if (enc >= 3 || p2) {
             e.fire2 = (e.fire2 || 2.6) - dt;
-            if (e.fire2 <= 0) { e.fire2 = enc >= 4 ? 2.4 : 3.2; spawnEMissile(run2, e.x, e.y + 16, Math.PI / 2, 225, 17); pop(run2, e.x, e.y + 30, "HUNTER POD", "#ff4d6d", 11); }
+            if (e.fire2 <= 0) { e.fire2 = (enc >= 4 ? 2.4 : 3.2) * (p2 ? 0.85 : 1); spawnEMissile(run2, e.x, e.y + 16, Math.PI / 2, 225, 17); pop(run2, e.x, e.y + 30, "HUNTER POD", "#ff4d6d", 11); }
           }
           if (enc >= 4) {
             e.fire3 = (e.fire3 || 3.8) - dt;
@@ -2856,7 +2902,7 @@ function drawAlly(c, a, tt) {
             e.x += Math.sign(dx) * Math.min(Math.abs(dx), (480 + vl * 45) * dt);
             if (run2.parts.length < 80) run2.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.2, max: 0.2, size: 7, color: "#ff2e4d", kind: "dot" });
             if (Math.abs(dx) < 6) {
-              e.state = "fight"; e.st = Math.max(1.1, 2.0 - vl * 0.15);
+              e.state = "fight"; e.st = Math.max(p2 ? 0.95 : 1.1, 2.0 - vl * 0.15);
               const a = aim(run2, e.x, e.y);
               const spread = Math.min(3, 1 + Math.floor(vl / 2));
               for (let k = -spread; k <= spread; k++) eShoot(run2, e.x, e.y + 14, a + k * 0.15, eShotSpd(run2, 260 + vl * 12), 13);
@@ -2864,7 +2910,7 @@ function drawAlly(c, a, tt) {
           }
           e.fire -= dt / diffOf().fire;
           if (e.fire <= 0) {
-            e.fire = Math.max(0.55, 1.05 - vl * 0.08);
+            e.fire = Math.max(p2 ? 0.5 : 0.6, (1.05 - vl * 0.08) * (p2 ? 0.88 : 1));
             const a = aim(run2, e.x, e.y + 10);
             eShoot(run2, e.x - 10, e.y + 12, a, eShotSpd(run2, 270 + vl * 12), 12);
             eShoot(run2, e.x + 10, e.y + 12, a, eShotSpd(run2, 270 + vl * 12), 12);
@@ -3702,16 +3748,25 @@ function drawAlly(c, a, tt) {
     if (run2.mini && run2.mini.hp > 0 && !(run2.boss && run2.boss.hp > 0)) {
       const m = run2.mini;
       const x0 = 24, y0 = 54, mwid = w - 48;
-      c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(x0, y0, mwid, 8);
-      c.fillStyle = m.kind === "vex" ? "#ff2e4d" : "#ff9b42";
-      c.fillRect(x0, y0, mwid * clamp(m.hp / m.maxHp, 0, 1), 8);
-      c.strokeStyle = "rgba(255,255,255,0.45)"; c.lineWidth = 1; c.strokeRect(x0, y0, mwid, 8);
-      c.fillStyle = "rgba(3,6,20,0.72)"; c.fillRect(x0, y0 + 10, mwid, 15);
+      const vexBar = m.kind === "vex";
+      const bh = vexBar ? 11 : 8;
+      c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(x0, y0, mwid, bh);
+      c.fillStyle = vexBar ? (m.vphase === 2 ? "#ff4d2e" : "#ff2e4d") : "#ff9b42";
+      c.fillRect(x0, y0, mwid * clamp(m.hp / m.maxHp, 0, 1), bh);
+      if (vexBar && m.pShield > 0) {
+        c.fillStyle = "#ff8fe0";
+        c.fillRect(x0, y0, mwid * 0.5 * clamp(m.pShield / m.pShieldMax, 0, 1), bh);
+      }
+      c.strokeStyle = "rgba(255,255,255,0.45)"; c.lineWidth = 1; c.strokeRect(x0, y0, mwid, bh);
+      if (vexBar) { c.fillStyle = "rgba(255,255,255,0.8)"; c.fillRect(x0 + mwid * 0.5 - 1, y0 - 2, 2, bh + 4); }
+      const ly = vexBar ? 13 : 10;
+      c.fillStyle = "rgba(3,6,20,0.72)"; c.fillRect(x0, y0 + ly, mwid, 15);
       c.font = "bold 10px sans-serif"; c.textAlign = "left";
       c.fillStyle = m.kind === "vex" ? "#ff8599" : "#ffc27a";
-      c.fillText(m.label || "MINIBOSS", x0 + 6, y0 + 21);
+      const vTag = !vexBar ? "" : m.pShield > 0 ? " · PHASE SHIELD " + Math.ceil(Math.max(0, m.pShieldT)) + "s" : m.vphase === 2 ? " · P2 OVERDRIVE" : " · P1";
+      c.fillText((m.label || "MINIBOSS") + vTag, x0 + 6, y0 + ly + 11);
       c.textAlign = "right"; c.fillStyle = "#ffd24c";
-      c.fillText("⚷ KEY DROP", x0 + mwid - 6, y0 + 21);
+      c.fillText(vexBar && (m.vl || 1) >= 4 ? "⚷⚷ RIVAL BOUNTY" : "⚷ KEY DROP", x0 + mwid - 6, y0 + ly + 11);
       c.textAlign = "center";
     }
     if (run2.radio && mode === "play") {
@@ -4060,6 +4115,30 @@ function drawAlly(c, a, tt) {
     for (const p of rows) { const row = h("div", "row stat"); row.appendChild(h("span", "", p[0])); row.appendChild(h("b", "", String(p[1]))); card.appendChild(row); }
     return card;
   }
+  function draftVitals(r) {
+    const box = h("div", "vitals");
+    const hullPct = r.maxHull > 0 ? Math.round(clamp(r.hull / r.maxHull, 0, 1) * 100) : 0;
+    const shPct = r.maxShield > 0 ? Math.round(clamp(r.shield / r.maxShield, 0, 1) * 100) : 0;
+    const hc = hullPct > 60 ? "ok" : hullPct >= 30 ? "warn" : "crit";
+    const row = (label, val, max, pct, cls, tag) => {
+      const rr = h("div", "vrow " + cls);
+      const top = h("div", "vtop");
+      top.appendChild(h("span", "vlabel", label));
+      top.appendChild(h("span", "vnums", Math.round(val) + " / " + Math.round(max) + "  " + pct + "%"));
+      rr.appendChild(top);
+      const bar = h("div", "vbar");
+      const fill = h("div", "vfill");
+      fill.style.width = pct + "%";
+      bar.appendChild(fill);
+      rr.appendChild(bar);
+      if (tag) rr.appendChild(h("span", "vtag", tag));
+      return rr;
+    };
+    const hullTag = hullPct >= 100 ? "" : hullPct < 30 ? "CRITICAL · REPAIR" : "DAMAGED";
+    box.appendChild(row("HULL", r.hull, r.maxHull, hullPct, "hull-" + hc, hullTag));
+    box.appendChild(row("SHIELD", r.shield, r.maxShield, shPct, "shield", r.maxShield > 0 && r.shield <= 0 ? "DOWN" : ""));
+    return box;
+  }
   function slotStrip(r, interactive) {
     const box = h("div", "slots");
     const add = (label, value, cls, item) => {
@@ -4138,6 +4217,7 @@ function drawAlly(c, a, tt) {
       cur.appendChild(h("span", "keybig", "\u26B7 " + run.dataKeys));
       hd.appendChild(cur);
       inner.appendChild(hd);
+      inner.appendChild(draftVitals(run));
       inner.appendChild(slotStrip(run, true));
       inner.appendChild(passiveList(run, true));
       const ic = inspectCard(run);

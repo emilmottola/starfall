@@ -352,3 +352,22 @@ body.game-page .game-head h1 { margin: 0; font-size: 14px; font-weight: 650; lin
 body.game-page .game-head .page-meta { margin: 0; min-height: 0; font-size: 11.5px; }
 body.game-page .game-play { flex: 1 1 auto; min-height: 0; width: 100%; position: relative; display: flex; justify-content: center; align-items: flex-start; overflow: hidden; }
 body.game-page #stage { height: 100%; }
+
+/* v0.9 draft vitals readout */
+.vitals { display: flex; gap: 8px; margin: 2px 0 8px; }
+.vrow { flex: 1 1 0; min-width: 0; border: 1px solid #333b4a; border-radius: 10px; padding: 5px 8px 6px; background: #121722; }
+.vtop { display: flex; align-items: baseline; gap: 5px; font-size: 11px; line-height: 1.2; white-space: nowrap; }
+.vlabel { font-weight: 700; letter-spacing: 0.06em; color: #c9d2e3; }
+.vnums { margin-left: auto; font-variant-numeric: tabular-nums; color: #e8ecf5; font-weight: 600; }
+.vtag { align-self: flex-start; display: inline-block; margin-top: 4px; font-size: 9px; font-weight: 800; letter-spacing: 0.04em; padding: 1px 4px; border-radius: 4px; }
+.vrow { display: flex; flex-direction: column; }
+.vbar { height: 7px; margin-top: 4px; border-radius: 4px; background: rgba(255,255,255,0.10); overflow: hidden; }
+.vfill { height: 100%; border-radius: 4px; }
+.hull-ok .vfill { background: #3fdc7a; }
+.hull-warn .vfill { background: #f2b632; }
+.hull-crit .vfill { background: #ff4d5e; }
+.hull-warn .vtag { background: rgba(242,182,50,0.2); color: #ffd36b; }
+.hull-crit .vtag { background: rgba(255,77,94,0.22); color: #ff8a95; }
+.hull-crit { border-color: rgba(255,77,94,0.6); }
+.shield .vfill { background: #3fd0f0; }
+.shield .vtag { background: rgba(63,208,240,0.18); color: #8fe6ff; }
