@@ -4221,6 +4221,7 @@ function drawAlly(c, a, tt) {
     return n;
   };
   const techMissing = (t) => {
+    if (t.id === "core") return [];
     const miss = [];
     const ti = TECH_TIERS.find((x) => x.tier === t.tier);
     if (ti && ti.needTotal > 0) {
