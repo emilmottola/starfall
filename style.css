@@ -414,3 +414,22 @@ body.game-page #stage { height: 100%; }
 .btn.saveexit { border-color: #2fd39a; color: #8ff5cf; }
 .btn.abandon { border-color: #7a3340; }
 .saverhint { text-align: center; margin: -2px 0 4px; color: #8f9bb3; }
+
+/* v0.14: Ship Unlock Ladder, Contracts, Achievements, Featured Bonus, Dual-Aux Combos */
+.card.ship.locked { opacity: 0.72; cursor: not-allowed; filter: grayscale(0.35); border-style: dashed; }
+.ubardiv { width: 100%; height: 6px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 6px; }
+.ubarfill { height: 100%; border-radius: 4px; background: #4de3ff; }
+.ubarfill.cfill { background: #5dffc2; }
+.contract-card { padding: 10px 12px; gap: 4px; }
+.ctitle { font-size: 13px; font-weight: 700; color: #e8f1ff; }
+.creward { font-size: 11px; font-weight: 700; color: #ffd24c; white-space: nowrap; }
+.featuredpill { padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(93,255,194,0.45); background: rgba(93,255,194,0.11); color: #9effda; font-size: 12px; font-weight: 700; text-align: center; }
+.btn.achbtn { border-color: rgba(255,210,76,0.45); color: #ffe388; }
+.ach-card { padding: 10px 12px; }
+.ach-card.done { border-color: rgba(93,255,194,0.5); background: rgba(93,255,194,0.08); }
+.achname { font-size: 14px; font-weight: 700; color: #ffffff; }
+.slot.combo { border-color: rgba(93,255,194,0.65); background: linear-gradient(180deg, rgba(93,255,194,0.16), rgba(20,26,42,0.92)); }
+.slot.combo .slotlabel { color: #5dffc2; }
+.comboprev { display: inline-block; font-size: 11px; font-weight: 700; color: #9effda; background: rgba(93,255,194,0.12); border: 1px solid rgba(93,255,194,0.38); border-radius: 6px; padding: 3px 8px; }
+.contracts-mini { width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); text-align: left; }
+.cmini-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #cfe0ff; margin-top: 4px; }
