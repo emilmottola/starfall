@@ -167,9 +167,26 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
   cursor: grab;
 }
 .tree-viewport:active { cursor: grabbing; }
-.tree-stage {
+.tree-wrap {
   position: relative;
   margin: 0 auto;
+}
+.tree-stage {
+  position: relative;
+  transform-origin: 0 0;
+}
+.tree-zoom-ctrls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.mini.zbtn {
+  padding: 4px 8px;
+  min-width: 28px;
+  font-size: 11px;
+}
+.mini.zpct {
+  min-width: 44px;
 }
 .tree-svg {
   position: absolute;
@@ -215,19 +232,27 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
   user-select: none;
 }
 .tree-node.root {
-  width: 86px;
-  height: 74px;
+  width: 88px;
+  height: 76px;
   border-radius: 22px;
   border: 2.5px solid #4de3ff;
   background: linear-gradient(160deg, #16305c 0%, #0a1430 100%);
-  color: #7fe8ff;
-  cursor: default;
+  color: #9aefff;
+  cursor: pointer;
 }
 .tree-node.locked {
-  border-color: rgba(105, 120, 155, 0.35);
+  border-color: rgba(105, 120, 155, 0.32);
   background: rgba(10, 14, 28, 0.82);
-  color: #6f7f9f;
-  opacity: 0.78;
+  color: #6b7b9b;
+  opacity: 0.75;
+}
+.tree-node.unaffordable {
+  border-color: rgba(126, 150, 194, 0.48);
+  background: rgba(14, 20, 38, 0.92);
+  color: #b4c6e4;
+}
+.tree-node.unaffordable .tn-rank {
+  color: #889ec4;
 }
 .tree-node.owned {
   background: rgba(18, 34, 68, 0.96);
@@ -238,8 +263,9 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
   color: #ffe999;
 }
 .tree-node.can {
-  border-color: #54f0a8;
-  box-shadow: 0 0 0 2px rgba(84, 240, 168, 0.35);
+  border-color: #48f09c;
+  background: rgba(14, 46, 36, 0.96);
+  box-shadow: 0 0 0 2px rgba(72, 240, 156, 0.4);
 }
 .tree-node.sel {
   border-color: #ffffff;
@@ -312,7 +338,9 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
   margin-top: 3px;
 }
 .ti-req.locked { color: #ff8ea0; }
-.ti-req.met { color: #72e8b0; }
+.ti-req.unaffordable { color: #e6b86a; }
+.ti-req.maxed { color: #ffd24c; }
+.ti-req.met { color: #54f0a8; }
 .ti-buy {
   flex: 0 0 auto;
   min-width: 96px;
