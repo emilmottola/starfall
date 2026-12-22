@@ -399,3 +399,10 @@ body.game-page #stage { height: 100%; }
 .hull-crit { border-color: rgba(255,77,94,0.6); }
 .shield .vfill { background: #3fd0f0; }
 .shield .vtag { background: rgba(63,208,240,0.18); color: #8fe6ff; }
+
+/* v0.12 Signature Slot & Music Toggle */
+.slot.sig { border-color: rgba(255, 210, 76, 0.55); background: linear-gradient(180deg, rgba(255, 210, 76, 0.12), rgba(20, 26, 42, 0.9)); }
+.slot.sig .slotlabel { color: #ffd24c; }
+.sigtag { display: inline-block; font-size: 11px; font-weight: 700; color: #ffe07a; background: rgba(255, 210, 76, 0.12); border: 1px solid rgba(255, 210, 76, 0.35); border-radius: 6px; padding: 2px 7px; }
+.musicbtn { font-weight: 700; letter-spacing: 0.2px; }
+.musicbtn.muted { opacity: 0.65; }

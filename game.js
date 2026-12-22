@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.11';
+const VERSION = 'v0.12';
 const SECTOR_WAVES = 4;
 let selectedTechId = 'core';
 let treeZoom = 1;
@@ -30,9 +30,56 @@ const DIFFS = {
 const DIFF_IDS = ["cadet", "standard", "ace"];
 const diffOf = () => (run && run.diff && DIFFS[run.diff]) || DIFFS[save && save.difficulty] || DIFFS.standard;
 const SHIPS = {
-  viper: { name: "Viper Mk.IV", role: "Interceptor", speed: 1.22, hull: 80, shield: 18, regen: 1, hitR: 7, color: "#4de3ff", blurb: "Fast and nimble with a tight hitbox. Twin Pulse cannons and a built-in crit bonus, but a lighter hull.", tags: ["Twin Pulse", "+10% crit", "Light hull"] },
-  bastion: { name: "Bastion", role: "Dreadnought", speed: 0.86, hull: 150, shield: 36, regen: 0.9, hitR: 13, color: "#ffb347", blurb: "Heavy hull and shield with a Tri-Spread Cannon. Missiles and nova hit 30% harder. Steady, slower handling.", tags: ["Tri-Spread", "+30% blast", "Heavy hull"] },
-  swarm: { name: "Swarmkeeper", role: "Carrier", speed: 1, hull: 110, shield: 26, regen: 1.6, hitR: 10, color: "#9dff6a", blurb: "Balanced hull that launches with 2 Orbital Gun Drones and fast shield regen. Drones and arc deal 25% more.", tags: ["2 drones", "Fast regen", "Balanced"] }
+  viper: { name: "Viper Mk.IV", role: "Interceptor", sig: "ricochet", speed: 1.22, hull: 80, shield: 18, regen: 1, hitR: 7, color: "#4de3ff", blurb: "Fast and nimble with a tight hitbox. Exclusive Signature: Ricochet Crit Matrix (escalating crit & bouncing primary shots).", tags: ["Twin Pulse", "Ricochet Crit", "Light hull"] },
+  bastion: { name: "Bastion", role: "Dreadnought", sig: "nova", speed: 0.86, hull: 150, shield: 36, regen: 0.9, hitR: 13, color: "#ffb347", blurb: "Heavy hull and shield with a Tri-Spread Cannon. Exclusive Signature: Reactive EMP Nova (per-wave automatic bullet-clear saves).", tags: ["Tri-Spread", "Reactive EMP", "Heavy hull"] },
+  swarm: { name: "Swarmkeeper", role: "Carrier", sig: "drones", speed: 1, hull: 110, shield: 26, regen: 1.6, hitR: 10, color: "#9dff6a", blurb: "Carrier chassis with fast shield regen. Exclusive Signature: Wingman Drone Squadron (scales up to 5 autonomous homing drones).", tags: ["Wingman Drones", "Fast regen", "Carrier"] }
+};
+const SIGNATURES = {
+  ricochet: {
+    id: "ricochet",
+    ship: "viper",
+    name: "Ricochet Crit Matrix",
+    short: "Ricochet Crit",
+    desc: [
+      "",
+      "+6% Crit · Primary shots ricochet 1× to nearby foes",
+      "+10% Crit · +12% Crit DMG · 1 Ricochet bounce",
+      "+14% Crit · +20% Crit DMG · 2 Ricochet bounces",
+      "+18% Crit · +28% Crit DMG · 2 Ricochet bounces",
+      "+22% Crit · +35% Crit DMG · 3 Ricochet bounces"
+    ],
+    critBonus: [0, 0.06, 0.10, 0.14, 0.18, 0.22],
+    critDmgBonus: [0, 0, 0.12, 0.20, 0.28, 0.35],
+    bounces: [0, 1, 1, 2, 2, 3]
+  },
+  nova: {
+    id: "nova",
+    ship: "bastion",
+    name: "Reactive EMP Nova",
+    short: "Reactive EMP",
+    desc: [
+      "",
+      "1 reactive EMP save/wave — fires when a shot would hit you",
+      "2 EMP saves/wave · wider blast radius",
+      "3 EMP saves/wave · +50% EMP blast damage",
+      "4 EMP saves/wave · wider threat clear",
+      "5 EMP saves/wave · huge reactive blast & heavy DMG"
+    ]
+  },
+  drones: {
+    id: "drones",
+    ship: "swarm",
+    name: "Wingman Drone Squadron",
+    short: "Wingman Drones",
+    desc: [
+      "",
+      "1 autonomous Wingman Drone firing homing plasma",
+      "2 Wingman Drones · +20% drone fire rate",
+      "3 Wingman Drones · rapid-lock targeting",
+      "4 Wingman Drones · +30% drone damage",
+      "5 Wingman Drones · heavy salvo (+55% DMG)"
+    ]
+  }
 };
 const WEAPONS = {
   cannon: { name: "Main Cannon", desc: ["", "Starter barrels", "Extra barrel", "+25% damage", "Faster fire rate", "Full spread, +damage"] },
@@ -52,7 +99,6 @@ const PASSIVES = {
   crit: { name: "Crit Optics", desc: "+8% critical hit chance" },
   rescue: { name: "Distress Beacon", desc: "Emergency Kestrel-7 rescue when hull is critical or shield breaks while damaged" },
   aoe: { name: "Concussive Blast", desc: "Primary hits trigger explosive AoE splash damage" },
-  ricochet: { name: "Ricochet Rounds", desc: "Primary shots bounce to another nearby enemy on hit" },
   chain: { name: "Chain Overload", desc: "Critical hits discharge arc lightning to nearby foes" }
 };
 const TECH_TIERS = [
@@ -204,7 +250,7 @@ const PRIMARIES = {
   }
 };
 const PRIMARY_IDS = ["twin", "spread", "prail", "beam"];
-const AUX_IDS = ["missiles", "arc", "drones", "nova", "blades", "cryo", "grav"];
+const AUX_IDS = ["missiles", "arc", "blades", "cryo", "grav"];
 const CORES = {
   glass: { name: "Glass Cannon Core", desc: "+40% all damage, -25% max hull" },
   aegis: { name: "Aegis Reactor", desc: "+35% max shield and +25% shield regen, -15% fire rate" },
@@ -281,7 +327,7 @@ const TECH_MIGRATE = {
 };
 function freshTech() { const o = {}; for (const t of TECH) o[t.id] = 0; return o; }
 function freshSave() {
-  return { scrap: 0, keys: 0, tech: freshTech(), techVersion: TECH_VERSION, ship: "viper", bestWave: 0, bestScore: 0, muted: false, stats: freshStats(), refundNotice: null, difficulty: "standard" };
+  return { scrap: 0, keys: 0, tech: freshTech(), techVersion: TECH_VERSION, ship: "viper", bestWave: 0, bestScore: 0, muted: false, musicMuted: false, stats: freshStats(), refundNotice: null, difficulty: "standard" };
 }
 function migrateTech(o, s) {
   const old = o.tech || {};
@@ -353,12 +399,19 @@ function newRun(ship, save, w, h) {
   const s = SHIPS[ship];
   const coreLv = save.tech.core || 0;
   const maxHull = Math.round((s.hull + 12 * tsum("hull", "hull2", "hull3")) * (coreLv >= 1 ? 1.1 : 1));
-  const lv = { cannon: 1 + save.tech.start, missiles: 0, arc: 0, rail: 0, drones: ship === "swarm" ? 2 : 0, nova: 0 };
+  const sig = s.sig || "ricochet";
+  const sigLv = 1;
+  const lv = { cannon: 1 + save.tech.start, missiles: 0, arc: 0, rail: 0, drones: sig === "drones" ? 1 : 0, nova: sig === "nova" ? 1 : 0 };
   const primary = ship === "bastion" ? "spread" : "twin";
-  const aux = ship === "swarm" ? [{ id: "drones", lv: 2 }] : [];
-  const auxSlots = ship === "swarm" ? 3 : 2;
+  const aux = [];
+  const auxSlots = 2;
+  const baseCrit = (ship === "viper" ? 0.14 : 0.08) + 0.04 * tsum("crit", "crit2") + (coreLv >= 2 ? 0.08 : 0);
+  const sigCrit = sig === "ricochet" ? SIGNATURES.ricochet.critBonus[sigLv] : 0;
+  const sigCritMul = sig === "ricochet" ? SIGNATURES.ricochet.critDmgBonus[sigLv] : 0;
   return {
     ship,
+    sig,
+    sigLv,
     w,
     h,
     t: 0,
@@ -373,8 +426,9 @@ function newRun(ship, save, w, h) {
     speed: s.speed,
     hitR: s.hitR,
     coreLv,
-    crit: (ship === "viper" ? 0.2 : 0.08) + 0.04 * tsum("crit", "crit2") + (coreLv >= 2 ? 0.08 : 0),
-    critMul: ship === "viper" ? 2.2 : 2,
+    baseCrit,
+    crit: baseCrit + sigCrit,
+    critMul: 2 + sigCritMul,
     blastMul: ship === "bastion" ? 1.3 : 1,
     droneMul: ship === "swarm" ? 1.25 : 1,
     magnet: 95 * (1 + 0.2 * tsum("magnet", "magnet2")),
@@ -487,6 +541,7 @@ function newRun(ship, save, w, h) {
 }
 let actx = null;
 function ensureAudio() {
+  if (typeof unlockMusic === "function") unlockMusic();
   try {
     if (!actx) {
       const w = window;
@@ -979,6 +1034,76 @@ function drawAlly(c, a, tt) {
   const sfx = (kind, f0, f1, dur, vol) => {
     if (!muted) tone(kind, f0, f1, dur, vol);
   };
+  // ---------- Soundtrack Music Controller (v0.12) ----------
+  const MUSIC_URLS = {
+    menu: "./audio/menu.mp3",
+    wave1: "./audio/wave1.mp3",
+    wave2: "./audio/wave2.mp3",
+    boss: "./audio/boss.mp3"
+  };
+  const MUSIC_VOL = { menu: 0.28, wave1: 0.36, wave2: 0.36, boss: 0.42 };
+  const musicTracks = {};
+  let musicUnlocked = false;
+  let musicTarget = null;
+  const getMusicEl = (key) => {
+    if (!MUSIC_URLS[key]) return null;
+    if (!musicTracks[key]) {
+      const a = new Audio(MUSIC_URLS[key]);
+      a.loop = true;
+      a.preload = "metadata";
+      a.volume = 0;
+      musicTracks[key] = a;
+    }
+    return musicTracks[key];
+  };
+  const desiredMusic = () => {
+    if (!save || save.musicMuted || document.hidden) return null;
+    if (mode === "play" && run) {
+      if (run.boss || (run.enemies && run.enemies.some((e) => e.kind === "vex" && e.hp > 0))) return "boss";
+      const secIdx = Math.floor(Math.max(0, (run.wave || 1) - 1) / SECTOR_WAVES);
+      return secIdx % 2 === 0 ? "wave1" : "wave2";
+    }
+    return "menu";
+  };
+  const unlockMusic = () => {
+    musicUnlocked = true;
+    const want = desiredMusic();
+    if (want) {
+      const el = getMusicEl(want);
+      if (el && el.paused) {
+        const pr = el.play();
+        if (pr && typeof pr.catch === "function") pr.catch(() => {});
+      }
+    }
+  };
+  const stepMusic = (dt) => {
+    if (!musicUnlocked) return;
+    const want = desiredMusic();
+    musicTarget = want;
+    const fadeRate = dt / 0.75;
+    if (want) {
+      const el = getMusicEl(want);
+      if (el && el.paused) {
+        const pr = el.play();
+        if (pr && typeof pr.catch === "function") pr.catch(() => {});
+      }
+    }
+    for (const k of Object.keys(musicTracks)) {
+      const el = musicTracks[k];
+      if (!el) continue;
+      const goal = k === want ? (MUSIC_VOL[k] || 0.34) : 0;
+      const cur = el.volume;
+      if (Math.abs(cur - goal) <= 0.004) {
+        el.volume = goal;
+        if (goal === 0 && !el.paused) el.pause();
+      } else if (cur < goal) {
+        el.volume = Math.min(goal, cur + fadeRate * (MUSIC_VOL[k] || 0.36));
+      } else {
+        el.volume = Math.max(goal, cur - fadeRate * 0.45);
+        if (el.volume <= 0.004 && goal === 0 && !el.paused) { el.volume = 0; el.pause(); }
+      }
+    }
+  };
   (() => {
     const s = loadSave();
     save = s;
@@ -1036,6 +1161,11 @@ function drawAlly(c, a, tt) {
         pool.push({ kind: "primary", id, tier: "Rare", title: PRIMARIES[id].name, desc: "SWAP PRIMARY (keeps Lv " + run2.primaryLv + "): " + PRIMARIES[id].ranks[Math.min(5, run2.primaryLv)] });
       }
     });
+    if (run2.sig && (run2.sigLv || 1) < 5) {
+      const sl = run2.sigLv || 1;
+      const S = SIGNATURES[run2.sig];
+      if (S) pool.push({ kind: "sig", id: run2.sig, tier: tierFor(sl), title: "★ " + S.name + " Lv " + (sl + 1), desc: S.desc[sl + 1] });
+    }
     AUX_IDS.forEach((id) => {
       const l = auxLv(run2, id);
       if (l >= 5) return;
@@ -1189,6 +1319,10 @@ function drawAlly(c, a, tt) {
     if (card.kind === "primary") {
       if (card.id === run2.primary) run2.primaryLv = Math.min(5, run2.primaryLv + 1);
       else run2.primary = card.id;
+    } else if (card.kind === "sig") {
+      run2.sigLv = Math.min(5, (run2.sigLv || 1) + 1);
+      if (run2.sig === "nova") run2.novaCharges = run2.sigLv;
+      recompute(run2);
     } else if (card.kind === "aux") {
       const a = run2.aux.find((x) => x.id === card.id);
       if (a) a.lv = Math.min(5, a.lv + 1); else run2.aux.push({ id: card.id, lv: 1 });
@@ -1208,7 +1342,7 @@ function drawAlly(c, a, tt) {
       run2.pas.magnet++;
     } else if (card.id === "crit") {
       run2.pas.crit++;
-      run2.crit += 0.08;
+      recompute(run2);
     } else if (card.id === "rescue" || card.id === "homing" || card.id === "aoe" || card.id === "ricochet" || card.id === "chain") {
       run2.pas[card.id] = (run2.pas[card.id] || 0) + 1;
     }
@@ -1249,7 +1383,7 @@ function drawAlly(c, a, tt) {
     const c = chargeCost(run2);
     if (run2.scrap < c || (run2.overcharge || 0) >= 3) return;
     run2.scrap -= c; run2.shopBuys.charge = (run2.shopBuys.charge || 0) + 1; run2.overcharge = (run2.overcharge || 0) + 1; spendStat(run2, c);
-    run2.crit += 0.06;
+    recompute(run2);
     sfx("sawtooth", 300, 1400, 0.3, 0.06);
     renderUI();
   };
@@ -1284,7 +1418,8 @@ function drawAlly(c, a, tt) {
   };
   const SCRAP_DROP_MUL = 0.1; // v0.8 was 0.5
   const scrapMul = (run2) => diffOf().reward * (1 + 0.1 * tsum("scrap", "scrap2", "scrap3")) * (run2.mutator === "bounty" ? 1.4 : 1) * (run2.core === "salvage" ? 1.5 : 1);
-  const auxLv = (run2, id) => { const a = run2.aux.find((x) => x.id === id); return a ? a.lv : 0; };
+  const sigLvOf = (run2, id) => (run2 && run2.sig === id ? (run2.sigLv || 0) : 0);
+  const auxLv = (run2, id) => { if (id === "nova" || id === "drones") return sigLvOf(run2, id); const a = run2.aux.find((x) => x.id === id); return a ? a.lv : 0; };
   const clearActiveBuffs = (run2, clearPickups) => {
     for (const k of COMBAT_BUFF_IDS) run2.pu[k] = 0;
     run2.pu.magnet = 0;
@@ -1328,7 +1463,11 @@ function drawAlly(c, a, tt) {
     run2.maxShield = Math.round(ms);
     run2.shield = Math.min(run2.shield, run2.maxShield);
     run2.speed = run2.baseSpeed * (run2.core === "overclock" ? 1.3 : 1);
-    run2.regen = SHIPS[run2.ship].regen * (1 + 0.15 * tsum("regen", "regen2")) * (run2.core === "aegis" ? 1.25 : 1);
+    run2.regen = SHIPS[run2.ship].regen * (1 + 0.15 * tsum("regen", "regen2")) * ((run2.coreLv || 0) >= 3 ? 1.25 : 1) * (run2.core === "aegis" ? 1.25 : 1);
+    const sigCrit = run2.sig === "ricochet" ? SIGNATURES.ricochet.critBonus[run2.sigLv || 1] : 0;
+    const sigCritMul = run2.sig === "ricochet" ? SIGNATURES.ricochet.critDmgBonus[run2.sigLv || 1] : 0;
+    run2.crit = Math.min(0.85, (run2.baseCrit || 0.08) + 0.08 * (run2.pas.crit || 0) + 0.06 * (run2.overcharge || 0) + sigCrit);
+    run2.critMul = 2 + sigCritMul;
   };
   const rerollCost = (run2) => 12 + 6 * run2.shopRerolls + 2 * run2.wave;
   const patchCost = (run2) => 20 + 6 * run2.wave + 8 * run2.shopBuys.patch;
@@ -1578,6 +1717,7 @@ function drawAlly(c, a, tt) {
   };
   const buildPower = (run2) => {
     let p = Math.max(0, run2.primaryLv - 1) * 0.6;
+    p += Math.max(0, (run2.sigLv || 1) - 1) * 0.35;
     for (const a of run2.aux) p += a.lv * 0.35;
     for (const k of Object.keys(run2.pas)) p += (run2.pas[k] || 0) * 0.2;
     p += (run2.dmgBoost || 0) * 0.3 + (run2.overcharge || 0) * 0.2;
@@ -1985,6 +2125,7 @@ function drawAlly(c, a, tt) {
       run2.deathStage = 0;
       run2.debris = [];
       run2.drag = null;
+      run2.ionBeams = [];
       burst(run2, run2.px, run2.py, "#ffb347", 50, 280, 1.2, 6);
       run2.parts.push({ x: run2.px, y: run2.py, vx: 0, vy: 0, life: 0.6, max: 0.6, size: 90, color: "#ffffff", kind: "ring" });
       run2.shake = Math.max(run2.shake, 10);
@@ -2506,20 +2647,20 @@ function drawAlly(c, a, tt) {
     }
   };
   const fireWeapons = (run2, dt) => {
-    if (run2.dying) return;
+    run2.ionBeams = [];
+    if (run2.dying || run2.dead || run2.clearPhase) return;
     const rateMul = rateMulOf(run2);
     const lEff = effPrimaryLv(run2);
     const isApex = lEff >= 6;
     const corePrimMul = (run2.coreLv || 0) >= 3 ? 1.15 : 1;
 
-    // Continuous Ion Laser primary (zero travel time straight-up beam)
-    run2.ionBeams = [];
-    if (run2.primary === "beam" && !run2.clearPhase && !(run2.intro > 0)) {
+    // Continuous Ion Laser primary (zero travel time straight-up beam; v0.12 accuracy-weighted DPS)
+    if (run2.primary === "beam" && !(run2.intro > 0)) {
       const l = lEff;
       const emitters = l >= 5 ? [-12, 0, 12] : l >= 3 ? [-9, 9] : [0];
       const halfW = (l >= 2 ? 6.5 : 4.5) + (isApex ? 2 : 0);
       const maxHits = isApex ? 3 : l >= 4 ? 2 : 1;
-      const baseDps = 28 * corePrimMul * (1 + (l >= 2 ? 0.14 : 0) + (l >= 3 ? 0.18 : 0) + (l >= 4 ? 0.18 : 0) + (l >= 5 ? 0.22 : 0) + (isApex ? 0.25 : 0)) * rateMul;
+      const baseDps = 72 * corePrimMul * (1 + (l >= 2 ? 0.18 : 0) + (l >= 3 ? 0.22 : 0) + (l >= 4 ? 0.25 : 0) + (l >= 5 ? 0.30 : 0) + (isApex ? 0.25 : 0)) * rateMul;
       run2.beamTick += dt;
       run2.beamPulseT = Math.max(0, (run2.beamPulseT || 0) - dt);
       const doTick = run2.beamTick >= 0.08;
@@ -2584,7 +2725,7 @@ function drawAlly(c, a, tt) {
       if (P === "prail") {
         const beams = l >= 5 ? 3 : l >= 3 ? 2 : 1;
         const wdt = (l >= 2 ? 28 : 18) + (save.tech.railarc || 0) * 6 + (isApex ? 8 : 0);
-        const railDmg = 52 * corePrimMul * (1 + (l >= 2 ? 0.20 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 4 ? 0.20 : 0) + (l >= 5 ? 0.25 : 0) + (isApex ? 0.25 : 0));
+        const railDmg = 48 * corePrimMul * (1 + (l >= 2 ? 0.20 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 4 ? 0.20 : 0) + (l >= 5 ? 0.25 : 0) + (isApex ? 0.25 : 0));
         const extraArc = isApex ? 5 : l >= 5 ? 4 : l >= 3 ? 2 : 0;
         for (let k = 0; k < beams; k++) {
           const bx = beams === 1 ? run2.px : run2.px + (k - (beams - 1) / 2) * (beams === 3 ? 28 : 34);
@@ -2619,15 +2760,15 @@ function drawAlly(c, a, tt) {
       } else {
         const choke = save.tech.choke || 0;
         const shots = [];
-        let dmgBase = 7.8;
+        let dmgBase = 7.6;
         if (P === "twin") {
-          dmgBase = 7.8 * corePrimMul * (1 + (l >= 2 ? 0.15 : 0) + (l >= 4 ? 0.15 : 0) + (l >= 5 ? 0.20 : 0) + (isApex ? 0.25 : 0));
+          dmgBase = 7.6 * corePrimMul * (1 + (l >= 2 ? 0.15 : 0) + (l >= 4 ? 0.15 : 0) + (l >= 5 ? 0.20 : 0) + (isApex ? 0.25 : 0));
           shots.push({ dx: -7, ang: 0 }, { dx: 7, ang: 0 });
           if (l >= 2) shots.push({ dx: 0, ang: 0 });
           if (l >= 4) shots.push({ dx: -15, ang: -0.09 }, { dx: 15, ang: 0.09 });
           if (isApex) shots.push({ dx: -11, ang: -0.04 }, { dx: 11, ang: 0.04 });
         } else {
-          dmgBase = 12.4 * corePrimMul * (1 + 0.1 * choke) * (1 + (l >= 2 ? 0.12 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 5 ? 0.20 : 0) + (isApex ? 0.25 : 0));
+          dmgBase = 11.5 * corePrimMul * (1 + 0.1 * choke) * (1 + (l >= 2 ? 0.12 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 5 ? 0.20 : 0) + (isApex ? 0.25 : 0));
           const sp = choke > 0 ? 0.14 : 0.20;
           shots.push({ dx: 0, ang: 0 }, { dx: -9, ang: -sp }, { dx: 9, ang: sp });
           if (l >= 2) shots.push({ dx: -15, ang: -sp * 1.85 }, { dx: 15, ang: sp * 1.85 });
@@ -2638,7 +2779,8 @@ function drawAlly(c, a, tt) {
           const r = rollDmg(run2, dmgBase);
           const a = -Math.PI / 2 + sh.ang;
           const bonusPierce = (P === "twin" && l >= 3 && r.crit) ? 1 : (P === "spread" && l >= 5 ? 1 : 0);
-          const bonusBounce = (run2.pas.ricochet || 0) + (P === "twin" && l >= 5 ? 1 : 0);
+          const sigBounce = run2.sig === "ricochet" ? SIGNATURES.ricochet.bounces[run2.sigLv || 1] : 0;
+          const bonusBounce = sigBounce + (P === "twin" && l >= 5 ? 1 : 0);
           const bonusShrapnel = P === "spread" ? (choke + (l >= 3 ? 1 : 0)) : 0;
           const bonusSplash = P === "spread" && l >= 5 ? 46 : 0;
           run2.pshots.push({
@@ -2646,7 +2788,8 @@ function drawAlly(c, a, tt) {
             vx: Math.cos(a) * 660, vy: Math.sin(a) * 660,
             dmg: r.d, r: P === "spread" ? (l >= 4 ? 5.2 : 4.4) : (l >= 4 ? 4.2 : 3.5),
             pierce: bonusPierce, crit: r.crit,
-            gold: run2.pu.overdrive > 0 || run2.pu.overclock > 0 || (P === "spread" && l >= 4),
+            gold: run2.pu.overdrive > 0,
+            surge: run2.pu.overclock > 0,
             primary: P, plv: l,
             bounces: bonusBounce, shrapnel: bonusShrapnel, splash: bonusSplash
           });
@@ -2725,7 +2868,7 @@ function drawAlly(c, a, tt) {
       }
     }
     const dl = auxLv(run2, "drones");
-    const want = dl <= 0 ? 0 : dl >= 5 ? 4 : dl >= 4 ? 3 : dl >= 2 ? 2 : 1;
+    const want = dl <= 0 ? 0 : Math.min(5, dl);
     while (run2.drones.length < want) run2.drones.push({ a: run2.drones.length * TAU / Math.max(1, want), cd: rnd(0, 0.5) });
     if (run2.drones.length > want) run2.drones.length = want;
     run2.drones.forEach((d, i) => {
@@ -2734,15 +2877,16 @@ function drawAlly(c, a, tt) {
       if (d.cd > 0) return;
       const dx = run2.px + Math.cos(d.a + i * TAU / Math.max(1, run2.drones.length)) * 46;
       const dy = run2.py + Math.sin(d.a + i * TAU / Math.max(1, run2.drones.length)) * 46;
-      const best = pickHomingTarget(run2, dx, dy, 330 * 330, null, 330 * 330);
+      const best = pickHomingTarget(run2, dx, dy, 345 * 345, null, 345 * 345);
       if (!best) {
         d.cd = 0.2;
         return;
       }
-      d.cd = (dl >= 3 ? 0.38 : 0.55) / rateMul;
+      const dIv = dl >= 3 ? 0.36 : dl >= 2 ? 0.45 : 0.54;
+      d.cd = dIv / rateMul;
       const a = Math.atan2(best.y - dy, best.x - dx);
-      const r = rollDmg(run2, 6 * (1 + (dl >= 5 ? 0.5 : 0)) * run2.droneMul);
-      run2.pshots.push({ x: dx, y: dy, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, dmg: r.d, r: 2.6, pierce: 0, crit: r.crit });
+      const r = rollDmg(run2, 6.5 * (1 + (dl >= 4 ? 0.30 : 0) + (dl >= 5 ? 0.25 : 0)) * run2.droneMul);
+      run2.pshots.push({ x: dx, y: dy, vx: Math.cos(a) * 580, vy: Math.sin(a) * 580, dmg: r.d, r: 2.8, pierce: 0, crit: r.crit, primary: "drone" });
     });
     if (auxLv(run2, "nova") > 0) {
       if ((run2.novaCharges || 0) > 0 && !run2.dying && !run2.dead && !run2.clearPhase && run2.inv <= 0) {
@@ -2759,17 +2903,17 @@ function drawAlly(c, a, tt) {
     if (auxLv(run2, "blades") > 0 && !run2.clearPhase) {
       const bl = auxLv(run2, "blades");
       const count = bl + 1;
-      const rad = 58 + (bl >= 2 ? 10 : 0) + (bl >= 4 ? 8 : 0);
-      const spin = (3.2 + bl * 0.55) * (1 + 0.2 * (save.tech.dronesyn || 0));
+      const rad = 62 + (bl >= 2 ? 10 : 0) + (bl >= 4 ? 8 : 0);
+      const spin = (3.4 + bl * 0.58) * (1 + 0.2 * (save.tech.dronesyn || 0));
       run2.bladeAng = (run2.bladeAng || 0) + spin * dt;
-      const bDmg = 13 * (1 + (bl >= 2 ? 0.25 : 0) + (bl >= 4 ? 0.35 : 0) + (bl >= 5 ? 0.35 : 0)) * run2.droneMul;
+      const bDmg = 23 * (1 + (bl >= 2 ? 0.25 : 0) + (bl >= 4 ? 0.35 : 0) + (bl >= 5 ? 0.35 : 0)) * run2.droneMul;
       for (let i = 0; i < count; i++) {
         const a = run2.bladeAng + (i * TAU) / count;
         const bx = run2.px + Math.cos(a) * rad;
         const by = run2.py + Math.sin(a) * rad;
         for (const e of run2.enemies) {
           if (!isTargetable(e) || (e.bladeCd || 0) > 0) continue;
-          const hr = e.r + 12;
+          const hr = e.r + 16;
           if (dist2(bx, by, e.x, e.y) < hr * hr) {
             e.bladeCd = 0.22;
             const r = rollDmg(run2, bDmg);
@@ -2876,6 +3020,7 @@ function drawAlly(c, a, tt) {
       o.y += (run2.py - o.y) / d * spd * dt;
       return false;
     };
+    if (run2.clearPhase) run2.ionBeams = [];
     if (run2.clearPhase === "vacuum") {
       const k = Math.min(1, run2.clearT / 0.75);
       const spd = 260 + 1400 * k * k;
@@ -2951,7 +3096,7 @@ function drawAlly(c, a, tt) {
     if (!run2.dying) run2.px += kx * spd * dt;
     if (!run2.dying) run2.py += ky * spd * dt;
     if (run2.mutator === "ion" && run2.graceT <= 0) {
-      run2.drift = Math.sin(run2.t * 0.7) * 95;
+      run2.drift = Math.sin(run2.t * 0.7) * 260;
     } else {
       run2.drift = 0;
     }
@@ -3656,8 +3801,15 @@ function drawAlly(c, a, tt) {
       p.t += dt;
       p.y += p.vy * dt;
       p.x += Math.sin(p.t * 3) * 25 * dt;
-      // Magnet pulls SCRAP & DATA KEYS only — never combat buffs!
-      if (dist2(p.x, p.y, run2.px, run2.py) < 32 * 32) {
+      // Soft close-range magnetism for buff orbs (~118px); Scrap Magnet remains scrap/keys only
+      const pd2 = dist2(p.x, p.y, run2.px, run2.py);
+      if (pd2 < 118 * 118 && pd2 > 1) {
+        const pd = Math.sqrt(pd2);
+        const pull = (190 + (1 - pd / 118) * 150) * dt;
+        p.x += ((run2.px - p.x) / pd) * pull;
+        p.y += ((run2.py - p.y) / pd) * pull;
+      }
+      if (pd2 < 34 * 34) {
         p.got = true;
         run2.st.powerUpsCollected++;
         if (p.kind === "magnet") {
@@ -3830,11 +3982,23 @@ function drawAlly(c, a, tt) {
       c.restore();
     }
     for (const b of run2.beams) {
-      const a = b.t / 0.28;
-      c.fillStyle = "rgba(120,200,255," + (0.25 * a).toFixed(2) + ")";
-      c.fillRect(b.x - b.w / 2, 0, b.w, run2.py);
-      c.fillStyle = "rgba(255,255,255," + (0.9 * a).toFixed(2) + ")";
-      c.fillRect(b.x - b.w * 0.15, 0, b.w * 0.3, run2.py);
+      const a = clamp(b.t / 0.26, 0, 1);
+      c.fillStyle = "rgba(200,90,255," + (0.28 * a).toFixed(2) + ")";
+      c.fillRect(b.x - b.w * 0.56, 0, b.w * 1.12, run2.py);
+      c.fillStyle = "rgba(255,140,255," + (0.55 * a).toFixed(2) + ")";
+      c.fillRect(b.x - b.w * 0.28, 0, b.w * 0.56, run2.py);
+      c.fillStyle = "rgba(255,255,255," + (0.95 * a).toFixed(2) + ")";
+      c.fillRect(b.x - b.w * 0.11, 0, b.w * 0.22, run2.py);
+      c.strokeStyle = "rgba(240,190,255," + (0.75 * a).toFixed(2) + ")";
+      c.lineWidth = 1.6;
+      const hw = b.w * 0.48;
+      c.beginPath();
+      for (let cy = run2.py - 34; cy > 16; cy -= 54) {
+        c.moveTo(b.x - hw, cy + 9);
+        c.lineTo(b.x, cy - 4);
+        c.lineTo(b.x + hw, cy + 9);
+      }
+      c.stroke();
     }
     for (const n of run2.novas) {
       const k = 1 - n.t / 0.45;
@@ -3926,14 +4090,74 @@ function drawAlly(c, a, tt) {
       c.fillText("CELL", clamp(bc.x, 28, run2.w - 28), bc.y - 16);
     }
     for (const s of run2.pshots) {
-      c.strokeStyle = s.gold ? "#ffd23f" : s.crit ? "#ffe066" : "#8ff3ff";
-      c.lineWidth = s.r * (s.crit || s.gold ? 1.8 : 1.4);
-      c.lineCap = "round";
       const m = Math.hypot(s.vx, s.vy) || 1;
-      c.beginPath();
-      c.moveTo(s.x, s.y);
-      c.lineTo(s.x - s.vx / m * 12, s.y - s.vy / m * 12);
-      c.stroke();
+      const ux = s.vx / m, uy = s.vy / m;
+      const ang = Math.atan2(s.vy, s.vx) + Math.PI / 2;
+      if (s.primary === "spread") {
+        // Tri-Spread: chunky warm amber-orange diamond flak bolt with hot core & ember trail
+        c.strokeStyle = s.crit ? "rgba(255,235,130,0.75)" : "rgba(255,130,45,0.55)";
+        c.lineWidth = s.r * 1.1;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(s.x, s.y);
+        c.lineTo(s.x - ux * 11, s.y - uy * 11);
+        c.stroke();
+        c.save();
+        c.translate(s.x, s.y);
+        c.rotate(ang);
+        const hr = s.r * 1.35;
+        c.fillStyle = s.crit ? "#ffe875" : s.surge ? "#ff7b3b" : "#ff9638";
+        c.beginPath();
+        c.moveTo(0, -hr * 1.25);
+        c.lineTo(hr * 0.9, 0);
+        c.lineTo(0, hr * 0.95);
+        c.lineTo(-hr * 0.9, 0);
+        c.closePath();
+        c.fill();
+        c.fillStyle = "#fff6cc";
+        c.beginPath();
+        c.arc(0, -hr * 0.15, hr * 0.42, 0, TAU);
+        c.fill();
+        c.restore();
+      } else if (s.primary === "drone") {
+        // Wingman Drone: emerald-lime homing micro-bolt
+        c.strokeStyle = s.crit ? "#e6ff7a" : "#7cff6b";
+        c.lineWidth = 3.2;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(s.x, s.y);
+        c.lineTo(s.x - ux * 11, s.y - uy * 11);
+        c.stroke();
+        c.fillStyle = "#f2ffe8";
+        c.beginPath();
+        c.arc(s.x, s.y, 2.0, 0, TAU);
+        c.fill();
+      } else {
+        // Twin Pulse (& ally shots): sleek cyan-white elongated plasma dart with bright blue after-trail
+        const hi = s.gold || (s.primary === "twin" && (s.plv || 1) >= 4);
+        c.strokeStyle = s.crit ? "rgba(255,232,120,0.65)" : hi ? "rgba(255,210,75,0.55)" : "rgba(56,182,255,0.55)";
+        c.lineWidth = s.r * 1.45;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(s.x, s.y);
+        c.lineTo(s.x - ux * 17, s.y - uy * 17);
+        c.stroke();
+        c.save();
+        c.translate(s.x, s.y);
+        c.rotate(ang);
+        const w = s.r * 0.85, len = s.r * 3.1;
+        c.fillStyle = s.crit ? "#ffe875" : hi ? "#ffd86b" : s.surge ? "#7ef4ff" : "#5ce6ff";
+        c.beginPath();
+        c.moveTo(0, -len * 0.6);
+        c.lineTo(w, len * 0.35);
+        c.lineTo(0, len * 0.15);
+        c.lineTo(-w, len * 0.35);
+        c.closePath();
+        c.fill();
+        c.fillStyle = "#ffffff";
+        c.fillRect(-w * 0.38, -len * 0.42, w * 0.76, len * 0.58);
+        c.restore();
+      }
     }
     for (const m of run2.missiles) {
       c.save();
@@ -3960,8 +4184,8 @@ function drawAlly(c, a, tt) {
       c.arc(s.x, s.y, s.r * 0.45, 0, TAU);
       c.fill();
     }
-    // Continuous Ion Laser beams
-    for (const ib of run2.ionBeams || []) {
+    // Continuous Ion Laser beams (never drawn while dying/dead/clearPhase)
+    if (!run2.dying && !run2.dead && !run2.clearPhase) for (const ib of run2.ionBeams || []) {
       const outer = ib.apex ? "rgba(255,210,63,0.34)" : ib.lv >= 5 ? "rgba(180,140,255,0.34)" : "rgba(77,227,255,0.32)";
       const mid = ib.apex ? "#ffd23f" : ib.lv >= 5 ? "#c8a2ff" : "#4de3ff";
       c.strokeStyle = outer; c.lineWidth = ib.w + 8; c.lineCap = "round";
@@ -4003,7 +4227,7 @@ function drawAlly(c, a, tt) {
     if (auxLv(run2, "blades") > 0 && !run2.dying && !run2.clearPhase) {
       const bl = auxLv(run2, "blades");
       const count = bl + 1;
-      const rad = 58 + (bl >= 2 ? 10 : 0) + (bl >= 4 ? 8 : 0);
+      const rad = 62 + (bl >= 2 ? 10 : 0) + (bl >= 4 ? 8 : 0);
       for (let i = 0; i < count; i++) {
         const a = (run2.bladeAng || 0) + (i * TAU) / count;
         const bx = run2.px + Math.cos(a) * rad;
@@ -4481,6 +4705,7 @@ function drawAlly(c, a, tt) {
           updateDeath(run2, dt);
         } else update(run2, dt);
       }
+      stepMusic(dt);
       const inRun = m === "play" || m === "draft" || m === "pause" || m === "over";
       render(c, inRun ? run2 : null, w, h, attrT, m === "splash" ? "splash" : (m === "hangar" || m === "tech" || m === "stats"));
     };
@@ -4590,12 +4815,14 @@ function drawAlly(c, a, tt) {
     commitSave(ns);
   };
   const pickShip = (id) => { ensureAudio(); sfx("sine", 600, 900, 0.08, 0.05); commitSave({ ...save, ship: id }); };
-  const toggleMute = () => { const m = !save.muted; muted = m; commitSave({ ...save, muted: m }); };
+  const toggleMute = () => { ensureAudio(); const m = !save.muted; muted = m; commitSave({ ...save, muted: m }); };
+  const toggleMusic = () => { ensureAudio(); const m = !save.musicMuted; commitSave({ ...save, musicMuted: m }); if (!m) unlockMusic(); };
   const doReset = () => {
     if (!confirmReset) { confirmReset = true; renderUI(); return; }
-    const s = freshSave(); s.muted = save.muted; confirmReset = false; commitSave(s);
+    const s = freshSave(); s.muted = save.muted; s.musicMuted = !!save.musicMuted; confirmReset = false; commitSave(s);
   };
   const muteLabel = () => (save.muted ? "🔇" : "🔊");
+  const musicLabel = () => (save.musicMuted ? "♪ OFF" : "♪ ON");
 
   const affordable = () => {
     let n = 0;
@@ -4612,7 +4839,7 @@ function drawAlly(c, a, tt) {
     const b = button("Tech Tree" + (n > 0 ? " \u00B7 " + n + " ready" : ""), n > 0 ? "ready" : primary ? "primary" : "", () => { confirmReset = false; setMode("tech"); });
     return b;
   };
-  const PASSIVE_KEYS = ["hull", "shield", "magnet", "crit", "rescue", "aoe", "ricochet", "chain"];
+  const PASSIVE_KEYS = ["hull", "shield", "magnet", "crit", "rescue", "aoe", "chain"];
   const PASSIVE_INFO = {
     hull: [PASSIVES.hull.name, "+12 max hull & 30 repair per stack"],
     shield: [PASSIVES.shield.name, "+10 max shield & faster regen per stack"],
@@ -4620,7 +4847,6 @@ function drawAlly(c, a, tt) {
     crit: [PASSIVES.crit.name, "+8% critical hit chance per stack"],
     rescue: ["Distress Beacon", "Auto-calls an emergency Kestrel-7 rescue when hull drops to 35% or less, or when your shield breaks while hull is under 65%. Clears nearby bullets and grants a 2-hit barrier. Once every 2 waves. Works in boss fights."],
     aoe: [PASSIVES.aoe.name, "Primary hits trigger explosive AoE splash"],
-    ricochet: [PASSIVES.ricochet.name, "+1 enemy-to-enemy bounce per stack"],
     chain: [PASSIVES.chain.name, "Crits discharge arc lightning to nearby foes"]
   };
   const toggleInspect = (item) => {
@@ -4641,7 +4867,7 @@ function drawAlly(c, a, tt) {
       const baseIv = r.primary === "twin" ? 0.16 : r.primary === "spread" ? 0.24 : 0.44;
       const iv = (l >= 4 ? baseIv * 0.8 : baseIv) / rateMul;
       const dmgMul = (1 + 0.08 * tsum("fire", "fire2", "fire3")) * (1 + 0.1 * r.dmgBoost) * (r.core === "glass" ? 1.4 : 1) * (1 + 0.05 * (r.overcharge || 0));
-      const baseD = r.primary === "prail" ? 52 * (1 + (l >= 2 ? 0.2 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 4 ? 0.2 : 0) + (l >= 5 ? 0.25 : 0)) : r.primary === "beam" ? 28 * (1 + (l >= 2 ? 0.14 : 0) + (l >= 3 ? 0.18 : 0) + (l >= 4 ? 0.18 : 0) + (l >= 5 ? 0.22 : 0)) : (r.primary === "spread" ? 12.4 * (1 + 0.1 * (save.tech.choke || 0)) : 7.8) * (1 + (l >= 2 ? 0.15 : 0) + (l >= 4 ? 0.15 : 0) + (l >= 5 ? 0.2 : 0));
+      const baseD = r.primary === "prail" ? 48 * (1 + (l >= 2 ? 0.2 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 4 ? 0.2 : 0) + (l >= 5 ? 0.25 : 0)) : r.primary === "beam" ? 72 * (1 + (l >= 2 ? 0.18 : 0) + (l >= 3 ? 0.22 : 0) + (l >= 4 ? 0.25 : 0) + (l >= 5 ? 0.30 : 0)) : (r.primary === "spread" ? 11.5 * (1 + 0.1 * (save.tech.choke || 0)) : 7.6) * (1 + (l >= 2 ? 0.15 : 0) + (l >= 4 ? 0.15 : 0) + (l >= 5 ? 0.2 : 0));
       title = P.name + " · Lv " + l + "/5";
       sub = "Primary Mount";
       lines.push("Lv " + l + ": " + (P.ranks ? P.ranks[l] : P.desc));
@@ -4655,9 +4881,19 @@ function drawAlly(c, a, tt) {
       if (aoe > 0) mods.push("AoE Detonation Lv " + aoe);
       if (r.primary === "spread" && (save.tech.choke || 0) > 0) mods.push("Choke & Shrapnel Lv " + save.tech.choke);
       if (r.primary === "prail" && (save.tech.railarc || 0) > 0) mods.push("Rail Arc Shockwave Lv " + save.tech.railarc);
-      if ((r.pas.ricochet || 0) > 0) mods.push("Ricochet ×" + r.pas.ricochet);
+      if (r.sig === "ricochet") mods.push("Ricochet ×" + SIGNATURES.ricochet.bounces[r.sigLv || 1]);
       if ((r.pas.chain || 0) > 0) mods.push("Crit Chain ×" + r.pas.chain);
       if (mods.length) lines.push("Active mods: " + mods.join(" · "));
+    } else if (it.kind === "sig") {
+      const S = SIGNATURES[r.sig];
+      if (!S) return null;
+      const sl = r.sigLv || 1;
+      title = "★ " + S.name + " · Lv " + sl + "/5";
+      sub = SHIPS[r.ship].name + " Exclusive Signature";
+      lines.push("Current: " + S.desc[sl]);
+      if (sl < 5) lines.push("Next (Lv " + (sl + 1) + "): " + S.desc[sl + 1]);
+      if (r.sig === "nova") lines.push("Wave charges: " + (r.novaCharges || 0) + " / " + sl + " (refills every wave).");
+      if (r.sig === "ricochet") lines.push("Total Crit: " + Math.round(r.crit * 100) + "% · Crit DMG: " + Math.round(r.critMul * 100) + "%");
     } else if (it.kind === "aux") {
       const a = r.aux[it.slot];
       if (!a) return null;
@@ -4776,6 +5012,7 @@ function drawAlly(c, a, tt) {
       box.appendChild(c);
     };
     add("Primary", PRIMARIES[r.primary].name + " Lv " + r.primaryLv, "", { kind: "primary", id: r.primary });
+    if (r.sig && SIGNATURES[r.sig]) add("Signature", SIGNATURES[r.sig].short + " Lv " + (r.sigLv || 1), "sig", { kind: "sig", id: r.sig });
     for (let i = 0; i < r.auxSlots; i++) {
       const a = r.aux[i];
       add("Aux " + (i + 1), a ? WEAPONS[a.id].name.replace("Homing ", "").replace("Orbital ", "").replace("EMP / ", "") + " Lv " + a.lv : "empty", a ? "" : "empty", a ? { kind: "aux", id: a.id + "_" + i, slot: i } : null);
@@ -4795,7 +5032,9 @@ function drawAlly(c, a, tt) {
     hudBtns.hidden = !inPlay;
     if (inPlay) {
       hudBtns.replaceChildren();
-      const mb = button(muteLabel(), "small", toggleMute); mb.setAttribute("aria-label", "Toggle sound");
+      const mub = button(musicLabel(), "small musicbtn" + (save.musicMuted ? " muted" : ""), toggleMusic); mub.setAttribute("aria-label", "Toggle music");
+      hudBtns.appendChild(mub);
+      const mb = button(muteLabel(), "small", toggleMute); mb.setAttribute("aria-label", "Toggle sound effects");
       hudBtns.appendChild(mb);
       if (mode === "play") { const pb = button("❚❚", "small", () => setMode("pause")); pb.setAttribute("aria-label", "Pause"); hudBtns.appendChild(pb); }
     }
@@ -4804,7 +5043,11 @@ function drawAlly(c, a, tt) {
       const top = h("div", "row top");
       const hub = h("a", "hub", "← Hub"); hub.href = "/";
       top.appendChild(hub);
-      top.appendChild(h("span", "verbadge", VERSION));
+      const topR = h("div", "row tiny-gap");
+      const smub = button(musicLabel(), "small light musicbtn" + (save.musicMuted ? " muted" : ""), toggleMusic); smub.setAttribute("aria-label", "Toggle music");
+      topR.appendChild(smub);
+      topR.appendChild(h("span", "verbadge", VERSION));
+      top.appendChild(topR);
       inner.appendChild(top);
       const hero = h("div", "splash-hero");
       hero.appendChild(h("div", "splash-kicker", "DEEP SPACE ROGUELITE"));
@@ -4831,6 +5074,7 @@ function drawAlly(c, a, tt) {
         inner.appendChild(statRows([["Enemies killed", st.enemiesKilled + " / " + st.enemiesSpawned], ["Kill rate", killPct(st)], ["Hits taken", st.hitsTaken], ["Waves cleared", st.wavesCleared]]));
       }
       inner.appendChild(button("Resume", "primary", () => setMode("play")));
+      inner.appendChild(button("Music: " + (save.musicMuted ? "OFF" : "ON"), "musicbtn" + (save.musicMuted ? " muted" : ""), toggleMusic));
       inner.appendChild(button("End run (bank scrap & keys)", "", () => { if (run) { run.dead = true; endRun(run); } }));
       ui.appendChild(o);
     }
@@ -4946,8 +5190,12 @@ function drawAlly(c, a, tt) {
       ht.appendChild(h("div", "h1 big", "Starfall Rogue"));
       ht.appendChild(h("p", "sub", VERSION + " playtest · vertical roguelite shooter"));
       head.appendChild(ht);
-      const mb = button(muteLabel(), "small light", toggleMute); mb.setAttribute("aria-label", "Toggle sound");
-      head.appendChild(mb);
+      const hBtns = h("div", "row tiny-gap");
+      const mub = button(musicLabel(), "small light musicbtn" + (save.musicMuted ? " muted" : ""), toggleMusic); mub.setAttribute("aria-label", "Toggle music");
+      hBtns.appendChild(mub);
+      const mb = button(muteLabel(), "small light", toggleMute); mb.setAttribute("aria-label", "Toggle sound effects");
+      hBtns.appendChild(mb);
+      head.appendChild(hBtns);
       inner.appendChild(head);
       const stats = h("div", "stats stats4");
       [["Scrap", "\u25C6 " + save.scrap, "scrapcard"], ["Data Keys", "\u26B7 " + (save.keys || 0), "keycard"], ["Best wave", String(save.bestWave), ""], ["Best score", String(save.bestScore), ""]].forEach((m) => {
@@ -4967,6 +5215,7 @@ function drawAlly(c, a, tt) {
         const t = h("div", "row"); t.appendChild(h("span", "shipname", s.name)); t.appendChild(h("span", "role", sel ? "Selected" : s.role));
         info.appendChild(t);
         info.appendChild(h("div", "desc", s.blurb));
+        if (s.sig && SIGNATURES[s.sig]) info.appendChild(h("div", "sigtag mt4", "★ Signature: " + SIGNATURES[s.sig].name));
         info.appendChild(h("div", "tiny mt4", "Hull " + s.hull + " · Shield " + s.shield + " · Speed " + Math.round(s.speed * 100) + "%"));
         b.appendChild(info);
         ships.appendChild(b);
@@ -5001,7 +5250,8 @@ function drawAlly(c, a, tt) {
         acts.appendChild(rn);
       }
       const sid = save.ship;
-      const slotsInfo = h("div", "tiny slotsline", "Slots: 1 Primary \u00B7 " + (sid === "swarm" ? 3 : 2) + " Aux \u00B7 1 Core. Starts with " + (sid === "bastion" ? "Tri-Spread" : "Twin Pulse") + (sid === "swarm" ? " + 2 Orbital Gun Drones" : "") + ".");
+      const sigName = SHIPS[sid] && SIGNATURES[SHIPS[sid].sig] ? SIGNATURES[SHIPS[sid].sig].name : "Signature";
+      const slotsInfo = h("div", "tiny slotsline", "Slots: 1 Primary \u00B7 1 Signature \u00B7 2 Aux \u00B7 1 Core. Starts with " + (sid === "bastion" ? "Tri-Spread" : "Twin Pulse") + " + " + sigName + " Lv 1.");
       acts.appendChild(slotsInfo);
       inner.appendChild(acts);
       inner.appendChild(h("p", "sub mt", "Drag anywhere to fly; guns fire automatically. Defeat bosses, mid-wave minibosses, and your rival Vex for Data Keys to unlock branching Tech Tree weapon mods."));
@@ -5267,6 +5517,7 @@ function drawAlly(c, a, tt) {
   }
 
   // ---------- boot ----------
+  window.addEventListener("pointerdown", unlockMusic, { passive: true });
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
