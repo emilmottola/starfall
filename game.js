@@ -8,8 +8,9 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.12';
+const VERSION = 'v0.13';
 const SECTOR_WAVES = 4;
+const BEAM_AST_TICK = 0.1; // v0.13: Ion Laser asteroid hit tick (was 0.28s)
 let selectedTechId = 'core';
 let treeZoom = 1;
 let prevTreeCenter = null;
@@ -914,6 +915,10 @@ function drawEnemy(c, e, tt) {
       break;
     }
     case "vex": {
+      if (e.vexDefeat) {
+        c.rotate(e.spinAng || 0);
+        if (e.defeatT > 1.6) c.globalAlpha = clamp((2.0 - e.defeatT) / 0.4, 0.15, 1);
+      }
       c.fillStyle = flash ? "#ffffff" : "#1c121a";
       poly(c, [0, 28, 24, -10, 10, -22, 0, -10, -10, -22, -24, -10]);
       c.fill(); c.strokeStyle = "#ff2e4d"; c.lineWidth = 2.2; c.stroke();
@@ -1024,6 +1029,7 @@ function drawAlly(c, a, tt) {
   const setMode = (m) => {
     if (m !== mode) inspectItem = null;
     mode = m;
+    if ((m === "pause" || m === "draft") && run && !run.dead && !run.dying) saveRunCheckpoint();
     renderUI();
   };
   const commitSave = (s) => {
@@ -1059,7 +1065,7 @@ function drawAlly(c, a, tt) {
   const desiredMusic = () => {
     if (!save || save.musicMuted || document.hidden) return null;
     if (mode === "play" && run) {
-      if (run.boss || (run.enemies && run.enemies.some((e) => e.kind === "vex" && e.hp > 0))) return "boss";
+      if (run.boss || (run.enemies && run.enemies.some(vexAlive))) return "boss";
       const secIdx = Math.floor(Math.max(0, (run.wave || 1) - 1) / SECTOR_WAVES);
       return secIdx % 2 === 0 ? "wave1" : "wave2";
     }
@@ -1280,9 +1286,114 @@ function drawAlly(c, a, tt) {
       run2.bannerSub = MUTS[mi].desc + (n === 1 && (run2.coreLv || 0) > 0 && CORE_PASSIVES[run2.coreLv] ? "  ·  ✦ CORE LV" + run2.coreLv + ": " + CORE_PASSIVES[run2.coreLv].name : "");
     }
     run2.bannerT = 2.4;
+    if (run === run2) saveRunCheckpoint("play");
+  };
+  // ---------- Mid-run Save & Exit / Continue (v0.13) ----------
+  const RUN_SAVE_KEY = "starfall_run_v1";
+  const RUN_NUM_FIELDS = ["wave", "score", "scrap", "scrapEarned", "dataKeys", "primaryLv", "sigLv", "hull", "maxHull", "shield", "maxShield",
+    "baseHull", "baseShield", "baseSpeed", "baseCrit", "dmgBoost", "overcharge", "shopRerolls", "mutIdx", "lastMut", "quota",
+    "vexCount", "allyCd", "rescueWave", "rescueCount", "magnet", "regen", "speed", "blastMul", "droneMul", "crit", "critMul", "coreLv", "auxSlots"];
+  const saveRunCheckpoint = (forceMode) => {
+    try {
+      if (!run || run.dead || run.dying) return;
+      if (!(mode === "play" || mode === "pause" || mode === "draft")) return;
+      const r = run;
+      const inDraft = forceMode === "play" ? false : (mode === "draft" || !!r.clearPhase);
+      const o = { v: 1, version: VERSION, savedAt: Date.now(), mode: inDraft ? "draft" : "play", ship: r.ship, sig: r.sig, primary: r.primary,
+        core: r.core, diff: r.diff || "standard", aux: (r.aux || []).map((a) => ({ id: a.id, lv: a.lv })),
+        pas: { ...r.pas }, lv: { ...r.lv }, shopBuys: { ...(r.shopBuys || {}) }, st: { ...r.st }, mutator: r.mutator };
+      for (const k of RUN_NUM_FIELDS) o[k] = typeof r[k] === "number" && isFinite(r[k]) ? r[k] : 0;
+      if (inDraft) { o.draft = (draft || []).map((c) => ({ ...c })); o.rerolls = rerolls; }
+      window.localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(o));
+    } catch (_e) {
+    }
+  };
+  const clearSavedRun = () => {
+    try { window.localStorage.removeItem(RUN_SAVE_KEY); } catch (_e) {
+    }
+  };
+  const loadSavedRun = () => {
+    try {
+      const raw = window.localStorage.getItem(RUN_SAVE_KEY);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o || typeof o !== "object" || o.v !== 1) return null;
+      if (!SHIPS[o.ship]) return null;
+      if (!(typeof o.wave === "number" && isFinite(o.wave) && o.wave >= 1)) return null;
+      if (!PRIMARIES[o.primary]) return null;
+      o.wave = Math.floor(o.wave);
+      return o;
+    } catch (_e) {
+      return null;
+    }
+  };
+  const savedRunLabel = (o) => "Continue · Wave " + o.wave + " · " + SHIPS[o.ship].name + (o.mode === "draft" ? " · Upgrade Shop" : "");
+  const continueRun = () => {
+    const o = loadSavedRun();
+    if (!o) { clearSavedRun(); renderUI(); return; }
+    ensureAudio();
+    const run2 = newRun(o.ship, save, size.w, size.h);
+    const num = (k, lo, hi) => (typeof o[k] === "number" && isFinite(o[k]) ? clamp(o[k], lo, hi) : run2[k]);
+    run2.diff = DIFF_IDS.includes(o.diff) ? o.diff : "standard";
+    run2.sig = typeof o.sig === "string" && SIGNATURES[o.sig] ? o.sig : run2.sig;
+    run2.primary = o.primary;
+    run2.core = o.core && CORES[o.core] ? o.core : null;
+    run2.aux = Array.isArray(o.aux) ? o.aux.filter((a) => a && AUX_IDS.includes(a.id)).slice(0, 2).map((a) => ({ id: a.id, lv: clamp(Math.floor(a.lv || 1), 1, 5) })) : [];
+    if (o.pas && typeof o.pas === "object") for (const k of Object.keys(run2.pas)) if (typeof o.pas[k] === "number") run2.pas[k] = Math.max(0, o.pas[k]);
+    if (o.lv && typeof o.lv === "object") for (const k of Object.keys(run2.lv)) if (typeof o.lv[k] === "number") run2.lv[k] = Math.max(0, o.lv[k]);
+    if (o.shopBuys && typeof o.shopBuys === "object") run2.shopBuys = { patch: 0, over: 0, ...o.shopBuys };
+    if (o.st && typeof o.st === "object") for (const k of STAT_KEYS) if (typeof o.st[k] === "number" && isFinite(o.st[k])) run2.st[k] = Math.max(0, o.st[k]);
+    for (const k of ["primaryLv", "sigLv"]) run2[k] = clamp(Math.floor(num(k, 1, 5)), 1, 5);
+    for (const k of ["baseHull", "baseShield", "baseSpeed", "baseCrit", "dmgBoost", "overcharge", "shopRerolls", "vexCount", "allyCd", "rescueWave", "rescueCount", "scrap", "scrapEarned", "dataKeys", "score"]) run2[k] = num(k, -99, 1e9);
+    run2.dmgBoost = clamp(run2.dmgBoost, 0, 5);
+    run2.overcharge = clamp(run2.overcharge, 0, 3);
+    run = run2;
+    pendingAux = null;
+    const wantDraft = o.mode === "draft";
+    if (wantDraft) {
+      run2.wave = o.wave;
+      run2.mutator = typeof o.mutator === "string" ? o.mutator : "";
+      run2.mutIdx = num("mutIdx", -1, 99); run2.lastMut = num("lastMut", -1, 99);
+      run2.quota = num("quota", 0, 1e6);
+      run2.clearPhase = "done";
+      run2.enemies = []; run2.eshots = [];
+      run2.px = run2.w / 2; run2.py = -80;
+    } else {
+      startWave(run2, o.wave);
+      // keep the same sector mutator the player was fighting in
+      if (run2.mutator !== "boss" && typeof o.mutator === "string" && MUTS.some((m) => m.id === o.mutator)) {
+        run2.mutator = o.mutator;
+        run2.mutIdx = num("mutIdx", -1, 99);
+        run2.quota = run2.mutator === "swarm" ? 36 + o.wave * 6 : 24 + o.wave * 5;
+        run2.banner = "WAVE " + o.wave + "  ·  " + (MUTS.find((m) => m.id === o.mutator) || MUTS[0]).name.toUpperCase();
+      }
+      run2.lastMut = num("lastMut", -1, 99);
+    }
+    recompute(run2);
+    run2.hull = clamp(num("hull", 1, 1e6), 1, run2.maxHull);
+    run2.shield = clamp(num("shield", 0, 1e6), 0, run2.maxShield);
+    run2.novaCharges = auxLv(run2, "nova");
+    sfx("triangle", 220, 660, 0.3, 0.08);
+    if (wantDraft) {
+      draft = Array.isArray(o.draft) && o.draft.length ? o.draft.filter((c) => c && typeof c === "object" && typeof c.kind === "string") : rollDraft(run2);
+      rerolls = typeof o.rerolls === "number" ? Math.max(0, Math.floor(o.rerolls)) : tsum("reroll", "reroll2");
+      setMode("draft");
+    } else {
+      setMode("play");
+    }
+  };
+  const saveAndExit = () => {
+    if (!run) return;
+    saveRunCheckpoint();
+    run = null;
+    draft = [];
+    pendingAux = null;
+    sfx("sine", 600, 900, 0.08, 0.05);
+    setMode("hangar");
   };
   const launch = () => {
     ensureAudio();
+    clearSavedRun();
     const run2 = newRun(save.ship, save, size.w, size.h);
     run2.diff = DIFF_IDS.includes(save.difficulty) ? save.difficulty : "standard";
     run = run2;
@@ -1301,6 +1412,7 @@ function drawAlly(c, a, tt) {
     L.highestWave = Math.max(L.highestWave, R.highestWave, ns.bestWave);
     L.bestScore = Math.max(L.bestScore, Math.floor(run2.score), s.bestScore);
     ns.stats = L;
+    clearSavedRun();
     commitSave(ns);
     result = ({ diff: run2.diff || "standard", wave: run2.wave, score: Math.floor(run2.score), scrap: run2.scrap, keys: run2.dataKeys, best, st: { ...R }, run: run2 });
     setMode("over");
@@ -1489,7 +1601,89 @@ function drawAlly(c, a, tt) {
   const radioMsg = (run2, sender, text, color, dur) => {
     run2.radio = { sender, text, color: color || "#4de3ff", t: dur || 3.4, max: dur || 3.4 };
   };
+  const vexAlive = (e) => e.kind === "vex" && (e.hp > 0 || e.vexDefeat);
+  // v0.13: Vex arrival blast — detonates everything hostile on screen except the player (and Kestrel-7).
+  const vexArrivalBlast = (run2, vx) => {
+    const cx = vx.x, cy = Math.max(40, vx.y + 120);
+    for (const o of run2.enemies) {
+      if (o === vx || o.hp <= 0 || o.kind === "boss" || o.kind === "vex") continue;
+      o.hp = 0;
+      if (o.kind === "asteroid") o.astStage = 1;
+      burst(run2, o.x, o.y, o.kind === "asteroid" ? "#ffb36b" : "#7fe8ff", 8, 150, 0.4, 3);
+      run2.parts.push({ x: o.x, y: o.y, vx: 0, vy: 0, life: 0.3, max: 0.3, size: o.r * 2.4, color: "#ffd9a0", kind: "ring" });
+    }
+    for (const sh of run2.eshots) burst(run2, sh.x, sh.y, "#ff8a5c", 2, 70, 0.25, 2.2);
+    for (const em of run2.emissiles) burst(run2, em.x, em.y, "#ff8a5c", 5, 110, 0.3, 2.6);
+    for (const mn of run2.mines) burst(run2, mn.x, mn.y, "#ff8a5c", 5, 110, 0.3, 2.6);
+    run2.eshots = []; run2.mines = []; run2.mortars = []; run2.emissiles = []; run2.tele = [];
+    run2.grids = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = [];
+    run2.vexShock = { x: cx, y: cy, t: 0, max: 0.7 };
+    run2.shake = Math.max(run2.shake, 7);
+    run2.inv = Math.max(run2.inv || 0, 0.8);
+    sfx("boom", 900, 40, 0.8, 0.3);
+    sfx("sawtooth", 120, 40, 0.6, 0.12);
+  };
+  const beginVexDefeat = (run2, e) => {
+    e.vexDefeat = true;
+    e.hp = 0;
+    e.defeatT = 0;
+    e.pShield = 0;
+    e.defX0 = e.x; e.defY0 = e.y;
+    e.spinAng = 0;
+    e.defDir = e.x < run2.w / 2 ? -1 : 1;
+    e.miniPopT = 0.7;
+    run2.mini = e;
+    run2.st.rivalDefeats++;
+    const vKeys = (e.vl || 1) >= 4 ? 2 : 1;
+    dropKey(run2, e.x, e.y, vKeys);
+    dropScrap(run2, e.x, e.y, 22 + Math.round((e.vl || 1) * 5));
+    if (run2.pups.length < 2) {
+      const pk = PUP_IDS[Math.floor(Math.random() * PUP_IDS.length)];
+      run2.pups.push({ x: e.x, y: e.y, vy: 50, kind: pk, t: 0 });
+      run2.pupDropCd = 5.5;
+    }
+    pop(run2, e.x, e.y - 34, "VEX DOWN · +" + vKeys + " KEY" + (vKeys > 1 ? "S" : "") + " · SCRAP CACHE", "#ff6b85", 15);
+    radioMsg(run2, "VEX", "Tch — next time you won\u2019t be so lucky.", "#ff4d6d", 3.6);
+    burst(run2, e.x, e.y, "#ffb347", 30, 260, 0.8, 5);
+    burst(run2, e.x, e.y, "#ff2e4d", 18, 200, 0.7, 4);
+    run2.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.45, max: 0.45, size: 120, color: "#fff1c9", kind: "ring" });
+    run2.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.6, max: 0.6, size: 190, color: "#ff6b3d", kind: "ring" });
+    run2.shake = Math.max(run2.shake, 8);
+    run2.eshots = []; run2.emissiles = []; run2.tele = []; run2.vexDecoys = []; run2.mines = [];
+    sfx("boom", 800, 50, 0.9, 0.32);
+  };
+  const updateVexDefeat = (run2, e, dt) => {
+    e.defeatT += dt;
+    const t = e.defeatT;
+    if (t < 0.45) {
+      e.x = e.defX0 + rnd(-2, 2); e.y = e.defY0 + rnd(-2, 2);
+      e.flash = 0.05;
+      return;
+    }
+    const u = t - 0.45;
+    e.spinAng += (7 + u * 9) * dt;
+    const R = 10 + 70 * u * u + 40 * u;
+    e.x = e.defX0 + e.defDir * (R * 0.9 + 60 * u) + Math.cos(e.spinAng) * R * 0.35;
+    e.y = e.defY0 - 30 * u + Math.sin(e.spinAng) * R * 0.35 - 40 * u * u;
+    if (run2.parts.length < 80 && Math.random() < 0.9) run2.parts.push({ x: e.x + rnd(-6, 6), y: e.y + rnd(-6, 6), vx: rnd(-20, 20), vy: rnd(-30, 10), life: 0.6, max: 0.6, size: rnd(3, 6), color: Math.random() < 0.45 ? "#4a4450" : Math.random() < 0.5 ? "#ff8a3d" : "#ff3b3b", kind: "dot" });
+    e.miniPopT -= dt;
+    if (e.miniPopT <= 0) {
+      e.miniPopT = rnd(0.25, 0.4);
+      burst(run2, e.x + rnd(-10, 10), e.y + rnd(-10, 10), "#ffb347", 6, 120, 0.3, 3);
+      sfx("boom", 600, 120, 0.18, 0.06);
+    }
+    if (t >= 2.0 || e.x < -70 || e.x > run2.w + 70 || e.y < -70 || e.y > run2.h + 70) {
+      burst(run2, clamp(e.x, 0, run2.w), clamp(e.y, 0, run2.h), "#ff6b3d", 10, 160, 0.4, 3);
+      e.vexDefeat = false;
+      e.hp = 0;
+      if (run2.mini === e) run2.mini = null;
+    }
+  };
   const killEnemy = (run2, e) => {
+    if (e.kind === "vex") {
+      if (!e.vexDefeat) beginVexDefeat(run2, e);
+      return;
+    }
     const isMini = !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier");
     const isVex = e.kind === "vex";
     const big = e.kind === "boss" || isMini || isVex || e.kind === "elite" || e.kind === "gunship" || e.kind === "splitter";
@@ -1543,7 +1737,7 @@ function drawAlly(c, a, tt) {
     if (e.kind === "asteroid" && (e.astStage || 1) > 1) {
       const nextStage = e.astStage - 1;
       const count = 2;
-      const nextHits = Math.max(2, Math.round((nextStage === 2 ? 7 : 3) * diffOf().ast));
+      const nextHits = Math.max(2, Math.round((nextStage === 2 ? 5 : 2) * diffOf().ast)); // v0.13: medium 7->5, small 3->2
       const baseSpread = rnd(0.45, 0.95);
       for (let k = 0; k < count; k++) {
         const side = k === 0 ? -1 : 1;
@@ -1639,7 +1833,7 @@ function drawAlly(c, a, tt) {
   const VEX_PSHIELD_T = 2.6;
   const vexPhaseShield = (run2, e) => {
     e.phaseDone = true;
-    e.pShieldMax = Math.max(1, Math.round(e.maxHp * 0.28));
+    e.pShieldMax = Math.max(1, Math.round(e.maxHp * ((e.enc || 1) >= 3 ? 0.2 : (e.enc || 1) >= 2 ? 0.24 : 0.28)));
     e.pShield = e.pShieldMax;
     e.pShieldT = VEX_PSHIELD_T;
     pop(run2, e.x, e.y - 34, "PHASE SHIELD!", "#ff9ad5", 15);
@@ -1655,10 +1849,10 @@ function drawAlly(c, a, tt) {
     radioMsg(run2, "VEX", "Now I'm angry. Overdrive!", "#ff4d6d", 3.0);
     sfx("boom", 600, 90, 0.4, 0.12);
   };
-  const damageEnemy = (run2, e, dmg, crit, ap) => {
+  const damageEnemy = (run2, e, dmg, crit, ap, astHits) => {
     if (!isTargetable(e)) return;
     if (e.kind === "asteroid") {
-      const dec = ap ? 3 : 1;
+      const dec = astHits > 0 ? astHits : ap ? 3 : 1;
       e.hits = Math.max(0, (e.hits || 1) - dec);
       e.hp = e.hits;
       e.flash = 0.08;
@@ -1816,7 +2010,7 @@ function drawAlly(c, a, tt) {
         break;
       case "asteroid":
         base.astStage = 3;
-        base.hits = base.maxHits = 12 + Math.min(6, Math.floor(n / 2));
+        base.hits = base.maxHits = Math.max(6, Math.round((12 + Math.min(6, Math.floor(n / 2))) * 0.78)); // v0.13 ~22% fewer hits
         base.hp = base.maxHp = base.hits;
         base.vy = rnd(48, 82);
         base.r = rnd(25, 31);
@@ -1857,11 +2051,14 @@ function drawAlly(c, a, tt) {
         const bp = buildPower(run2);
         const career = Math.min(3, (save.stats.rivalDefeats || 0) * 0.35 + (save.stats.runs || 0) * 0.05);
         const careerIn = career * clamp((run2.wave - 2) / 10, 0, 1);
-        const vl = Math.round((1 + 0.36 * Math.max(0, run2.wave - 2) + 0.3 * bp + careerIn) * 100) / 100;
-        const enc = vl;
+        // v0.13: Vex power is keyed to the encounter number (1st/2nd/3rd duel), not raw wave,
+        // so spacing duels further apart doesn't silently make later duels harder.
+        const encN = Math.max(1, run2.vexCount || 1);
+        const vl = Math.round((1.3 + 0.8 * (encN - 1) + 0.14 * bp + 0.4 * careerIn) * 100) / 100;
+        const enc = encN;
         base.careerBonus = careerIn;
         base.enc = enc; base.blinkCd = 0; base.hitAcc = 0; base.fire2 = 2.6; base.fire3 = 3.8; base.warpIn = 0.9;
-        base.hp = Math.round((250 + vl * 122) * hpS); // v0.11 ~0.5x hull for punchier 1v1 duel
+        base.hp = Math.round((250 + vl * 112) * (encN <= 1 ? 1.14 : encN === 2 ? 3.0 : 5.6 + 0.8 * (encN - 3))); // v0.13: HP keyed to encounter, not wave curve
         base.vphase = 1; base.pShield = 0; base.pShieldMax = 0; base.pShieldT = 0; base.phaseDone = false; base.vy = 90; base.r = 24; base.score = 800 + vl * 200; base.scrap = 16 + vl * 4; base.elite = true; base.dmg = 26; base.fire = 1.1; base.st = 1.8; base.state = "fight"; base.tx = run2.w / 2; base.vl = vl; base.label = "RIVAL · VEX" + (vl > 1 ? " Lv." + vl : "");
         break;
       }
@@ -2682,8 +2879,12 @@ function drawAlly(c, a, tt) {
         if (doTick && hits.length > 0) {
           for (const e of hits) {
             if (e.kind === "asteroid") {
-              e.beamAstAcc = (e.beamAstAcc || 0) + tickDt * (l >= 4 ? 1.35 : 1);
-              if (e.beamAstAcc >= 0.28) { e.beamAstAcc = 0; damageEnemy(run2, e, 1, false, false); }
+              e.beamAstAcc = (e.beamAstAcc || 0) + tickDt * (l >= 4 ? 1.35 : 1) * rateMul;
+              if (e.beamAstAcc >= BEAM_AST_TICK) {
+                e.beamAstAcc = 0;
+                damageEnemy(run2, e, 1, false, false, 1);
+                if (run2.parts.length < 80) run2.parts.push({ x: bx + rnd(-4, 4), y: e.y + e.r * 0.7, vx: rnd(-70, 70), vy: rnd(20, 110), life: 0.18, max: 0.18, size: rnd(1.8, 3), color: "#8ff6ff", kind: "dot" });
+              }
             } else {
               const r = rollDmg(run2, perEmitterDmg);
               damageEnemy(run2, e, r.d, r.crit, false);
@@ -2915,6 +3116,12 @@ function drawAlly(c, a, tt) {
           if (!isTargetable(e) || (e.bladeCd || 0) > 0) continue;
           const hr = e.r + 16;
           if (dist2(bx, by, e.x, e.y) < hr * hr) {
+            if (e.kind === "asteroid") {
+              e.bladeCd = 0.14;
+              damageEnemy(run2, e, bDmg, false, false, 3); // v0.13: 3 rock hits per slice
+              burst(run2, bx, by, "#ffd27a", 4, 110, 0.22, 2.4);
+              continue;
+            }
             e.bladeCd = 0.22;
             const r = rollDmg(run2, bDmg);
             damageEnemy(run2, e, r.d, r.crit, false);
@@ -3115,16 +3322,10 @@ function drawAlly(c, a, tt) {
       for (const k of COMBAT_BUFF_IDS) run2.pu[k] = 0;
       run2.aegisCharges = 0; run2.activeBuff = null;
       if (hadBuff) pop(run2, run2.px, run2.py - 44, "BUFFS JAMMED", "#ff6b85", 12);
-      if (run2.wave % SECTOR_WAVES === 3) {
+      if (run2.wave % (SECTOR_WAVES * 2) === 3) { // v0.13: every other sector (waves 3, 11, 19)
         run2.vexCount++;
-        for (const o of run2.enemies) {
-          if (o.hp > 0 && o.kind !== "boss" && o.kind !== "turret" && o.kind !== "vex") {
-            o.hp = 0;
-            burst(run2, o.x, o.y, "#7fe8ff", 6, 120, 0.3, 2.5);
-          }
-        }
-        run2.eshots = []; run2.mines = []; run2.mortars = []; run2.emissiles = []; run2.tele = [];
         const vx = mkEnemy(run2, "vex", run2.w / 2, -45, 0);
+        vexArrivalBlast(run2, vx);
         run2.enemies.push(vx); run2.mini = vx;
         run2.banner = "DUEL ENGAGED · 1v1";
         run2.bannerSub = vx.label + " · Regular spawns paused";
@@ -3212,7 +3413,7 @@ function drawAlly(c, a, tt) {
       }
     }
     run2.pupDropCd = Math.max(0, (run2.pupDropCd || 0) - dt);
-    const vexDuel = run2.enemies.some((e) => e.kind === "vex" && e.hp > 0);
+    const vexDuel = run2.enemies.some(vexAlive);
     if (run2.mutator !== "boss" && !vexDuel && run2.spawned < run2.quota) {
       run2.spawnT -= dt;
       if (run2.spawnT <= 0) {
@@ -3256,6 +3457,7 @@ function drawAlly(c, a, tt) {
       }
     }
     for (const e of run2.enemies) {
+      if (e.vexDefeat) { updateVexDefeat(run2, e, dt); continue; }
       if (e.hp <= 0) continue;
       e.t += dt;
       e.flash = Math.max(0, e.flash - dt);
@@ -3588,7 +3790,7 @@ function drawAlly(c, a, tt) {
           }
           e.fire -= edt / diffOf().fire;
           if (e.fire <= 0) {
-            e.fire = Math.max(p2 ? 0.5 : 0.6, (1.05 - vl * 0.08) * (p2 ? 0.88 : 1));
+            e.fire = Math.max(p2 ? 0.55 : 0.66, (1.08 - vl * 0.065) * (p2 ? 0.9 : 1));
             const a = aim(run2, e.x, e.y + 10);
             eShoot(run2, e.x - 10, e.y + 12, a, eShotSpd(run2, 270 + vl * 12), 12);
             eShoot(run2, e.x + 10, e.y + 12, a, eShotSpd(run2, 270 + vl * 12), 12);
@@ -3861,7 +4063,8 @@ function drawAlly(c, a, tt) {
       }
     }
     run2.bioCells = run2.bioCells.filter((bc) => !bc.got && bc.y < run2.h + 30);
-    run2.enemies = run2.enemies.filter((e) => e.hp > 0);
+    if (run2.vexShock) { run2.vexShock.t += dt; if (run2.vexShock.t >= run2.vexShock.max) run2.vexShock = null; }
+    run2.enemies = run2.enemies.filter((e) => e.hp > 0 || e.vexDefeat);
     for (const p of run2.parts) {
       p.life -= dt;
       p.x += p.vx * dt;
@@ -3882,7 +4085,7 @@ function drawAlly(c, a, tt) {
     for (const n of run2.novas) n.t -= dt;
     run2.novas = run2.novas.filter((n) => n.t > 0);
     if (run2.dead) return;
-    const hasRealEnemies = run2.enemies.some((e) => e.hp > 0 && e.kind !== "turret" && e.kind !== "asteroid");
+    const hasRealEnemies = run2.enemies.some((e) => (e.hp > 0 || e.vexDefeat) && e.kind !== "turret" && e.kind !== "asteroid");
     const done = run2.mutator === "boss" ? run2.boss === null : (run2.spawned >= run2.quota && !hasRealEnemies);
     if (done && !run2.clearPhase) {
       run2.clearPhase = "vacuum";
@@ -4012,6 +4215,19 @@ function drawAlly(c, a, tt) {
       c.beginPath();
       c.arc(run2.px, run2.py, n.r * k * 0.8, 0, TAU);
       c.stroke();
+    }
+    if (run2.vexShock) {
+      const vs = run2.vexShock;
+      const k = clamp(vs.t / vs.max, 0, 1);
+      const maxR = Math.hypot(run2.w, run2.h);
+      c.save();
+      c.globalAlpha = 1 - k;
+      c.strokeStyle = "#ff3b4f"; c.lineWidth = 10 * (1 - k) + 2;
+      c.beginPath(); c.arc(vs.x, vs.y, 20 + maxR * k, 0, TAU); c.stroke();
+      c.strokeStyle = "#ffb347"; c.lineWidth = 4 * (1 - k) + 1;
+      c.beginPath(); c.arc(vs.x, vs.y, 10 + maxR * k * 0.82, 0, TAU); c.stroke();
+      if (k < 0.3) { c.fillStyle = "rgba(255,120,90," + (0.35 * (1 - k / 0.3)).toFixed(3) + ")"; c.beginPath(); c.arc(vs.x, vs.y, 30 + 120 * k, 0, TAU); c.fill(); }
+      c.restore();
     }
     for (const e of run2.enemies) {
       drawEnemy(c, e, tt);
@@ -5055,8 +5271,15 @@ function drawAlly(c, a, tt) {
       hero.appendChild(h("p", "splash-sub", "Endless sectors · branching tech · rivals & wingmen"));
       inner.appendChild(hero);
       const foot = h("div", "stack small-gap splash-foot");
-      foot.appendChild(button("Enter Hangar", "primary", () => setMode("hangar")));
-      foot.appendChild(button("Quick Launch (" + SHIPS[save.ship].name + ")", "", launch));
+      const savedS = loadSavedRun();
+      if (savedS) {
+        const cb = button("", "primary continuebtn", continueRun);
+        cb.appendChild(h("span", "cmain", "▶ Continue Run"));
+        cb.appendChild(h("span", "csub", savedRunLabel(savedS)));
+        foot.appendChild(cb);
+      }
+      foot.appendChild(button("Enter Hangar", savedS ? "" : "primary", () => setMode("hangar")));
+      foot.appendChild(button((savedS ? "New Run · Quick Launch (" : "Quick Launch (") + SHIPS[save.ship].name + ")", "", launch));
       foot.appendChild(button("📊 Career Stats", "careerbtn", () => { statsBack = "splash"; setMode("stats"); }));
       inner.appendChild(foot);
       ui.appendChild(o);
@@ -5074,8 +5297,11 @@ function drawAlly(c, a, tt) {
         inner.appendChild(statRows([["Enemies killed", st.enemiesKilled + " / " + st.enemiesSpawned], ["Kill rate", killPct(st)], ["Hits taken", st.hitsTaken], ["Waves cleared", st.wavesCleared]]));
       }
       inner.appendChild(button("Resume", "primary", () => setMode("play")));
+      const seb = button("Save & Exit", "saveexit", saveAndExit);
+      inner.appendChild(seb);
+      inner.appendChild(h("div", "tiny saverhint", "Keeps this run — continue later from the menu. Mid-wave saves restart this wave."));
       inner.appendChild(button("Music: " + (save.musicMuted ? "OFF" : "ON"), "musicbtn" + (save.musicMuted ? " muted" : ""), toggleMusic));
-      inner.appendChild(button("End run (bank scrap & keys)", "", () => { if (run) { run.dead = true; endRun(run); } }));
+      inner.appendChild(button("Abandon Run (bank scrap & keys)", "danger abandon", () => { if (run) { clearSavedRun(); run.dead = true; endRun(run); } }));
       ui.appendChild(o);
     }
     if (mode === "draft" && run) {
@@ -5239,7 +5465,14 @@ function drawAlly(c, a, tt) {
       diffWrap.appendChild(h("div", "tiny diffblurb", DIFFS[curDiff].blurb));
       inner.appendChild(diffWrap);
       const acts = h("div", "stack small-gap mt");
-      acts.appendChild(button("Launch", "primary", launch));
+      const savedH = loadSavedRun();
+      if (savedH) {
+        const cb = button("", "primary continuebtn", continueRun);
+        cb.appendChild(h("span", "cmain", "▶ Continue Run"));
+        cb.appendChild(h("span", "csub", savedRunLabel(savedH)));
+        acts.appendChild(cb);
+      }
+      acts.appendChild(button(savedH ? "Launch New Run" : "Launch", savedH ? "" : "primary", launch));
       acts.appendChild(techButton(false));
       acts.appendChild(button("📊 Career Stats", "careerbtn", () => { statsBack = "hangar"; setMode("stats"); }));
       if (save.refundNotice && (save.refundNotice.scrap > 0 || save.refundNotice.keys > 0)) {
@@ -5525,7 +5758,8 @@ function drawAlly(c, a, tt) {
   window.addEventListener("resize", measure);
   window.addEventListener("orientationchange", () => window.setTimeout(measure, 200));
   if (window.visualViewport) window.visualViewport.addEventListener("resize", measure);
-  document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "play") setMode("pause"); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "play") setMode("pause"); if (document.hidden) saveRunCheckpoint(); });
+  window.addEventListener("pagehide", () => saveRunCheckpoint());
   measure();
   window.setTimeout(measure, 300);
   if (window.ResizeObserver) {
