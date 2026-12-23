@@ -467,3 +467,18 @@ body.game-page #stage { height: 100%; }
 .tel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .tel-cat { color: #9fb3d9; font-size: 10.5px; }
 .tel-num, .tel-pct { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* v0.21.1 mobile header trim + Fullscreen toggle */
+#hudbtns .btn.small.fsbtn { min-width: 34px; padding: 6px 8px; font-size: 15px; line-height: 1; }
+#hudbtns .btn.small.fsbtn.on { border-color: #4de3ff; color: #9fe8ff; }
+@media (max-width: 768px) {
+  body.game-page .game-head .page-meta { display: none !important; }
+  body.game-page .game-head { padding: 4px 12px 3px; }
+}
+/* Active run: collapse the site top bar and the game head so the playfield reclaims the top space. */
+body.game-page.run-active > .site-chrome,
+body.game-page.run-active > .nav-scrim,
+body.game-page.run-active .game-head { display: none !important; }
+body.game-page.run-active #stage { height: 100%; }
+
+body.game-page.run-active #site-rail { display: none !important; }

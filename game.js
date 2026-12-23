@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.21';
+const VERSION = 'v0.21.1';
 const WEAPON_LV_PALETTES = [
   null,
   { main: "#fde047", core: "#fefce8", outer: "rgba(250,204,21,0.26)", spark: "#fef08a" },   // Lv.1 Warm Yellow
@@ -2031,7 +2031,18 @@ function drawAlly(c, a, tt) {
     }
     mode = m;
     if ((m === "pause" || m === "draft") && run && !run.dead && !run.dying) saveRunCheckpoint();
+    syncRunChrome();
     renderUI();
+  };
+  // v0.21.1: homelab chrome auto-hide while a run is active (play / pause / draft).
+  // Splash, Hangar, Tech, Stats, Achievements and Game Over keep the hub top bar visible.
+  const runChromeActive = (m) => m === "play" || m === "pause" || m === "draft";
+  const syncRunChrome = () => {
+    const want = runChromeActive(mode);
+    if (document.body.classList.contains("run-active") === want) return;
+    document.body.classList.toggle("run-active", want);
+    measure();
+    window.requestAnimationFrame(measure);
   };
   const commitSave = (s) => {
     save = s;
@@ -7206,6 +7217,31 @@ function drawAlly(c, a, tt) {
     if (cb) add("Combo", "⚡ " + cb.name, "combo", { kind: "combo", id: cb.id });
     return box;
   }
+  // v0.21.1: compact Fullscreen toggle beside Pause (hidden where the Fullscreen API is unavailable, e.g. iPhone Safari).
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const fsSupported = () => {
+    const d = document.documentElement;
+    const canReq = typeof d.requestFullscreen === "function" || typeof d.webkitRequestFullscreen === "function";
+    const enabled = document.fullscreenEnabled !== undefined ? document.fullscreenEnabled : (document.webkitFullscreenEnabled !== undefined ? document.webkitFullscreenEnabled : true);
+    return canReq && enabled !== false;
+  };
+  const toggleFullscreen = () => {
+    try {
+      if (fsEl()) {
+        const ex = document.exitFullscreen || document.webkitExitFullscreen;
+        if (ex) { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); }
+      } else {
+        const d = document.documentElement;
+        const rq = d.requestFullscreen || d.webkitRequestFullscreen;
+        if (rq) { const p = rq.call(d, { navigationUI: "hide" }); if (p && p.catch) p.catch(() => {}); }
+      }
+    } catch (_e) {}
+  };
+  const onFullscreenChange = () => {
+    renderUI();
+    measure();
+    window.setTimeout(measure, 250);
+  };
   function renderUI() {
     const prevEl = ui.firstElementChild;
     const prevScroll = (prevEl && mode === lastMode) ? prevEl.scrollTop : 0;
@@ -7223,6 +7259,16 @@ function drawAlly(c, a, tt) {
       const mb = button(muteLabel(), "small", toggleMute); mb.setAttribute("aria-label", "Toggle sound effects");
       hudBtns.appendChild(mb);
       if (mode === "play") { const pb = button("❚❚", "small", () => setMode("pause")); pb.setAttribute("aria-label", "Pause"); hudBtns.appendChild(pb); }
+      if (fsSupported()) {
+        const on = !!fsEl();
+        const fb = button(on ? "✕" : "⛶", "small fsbtn" + (on ? " on" : ""), (e) => { if (e) e.stopPropagation(); toggleFullscreen(); });
+        fb.setAttribute("aria-label", on ? "Exit fullscreen" : "Enter fullscreen");
+        fb.setAttribute("aria-pressed", on ? "true" : "false");
+        fb.setAttribute("title", on ? "Exit fullscreen" : "Fullscreen");
+        fb.addEventListener("pointerdown", (e) => e.stopPropagation());
+        fb.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+        hudBtns.appendChild(fb);
+      }
     }
     if (mode === "splash") {
       const { o, inner } = overlay("splash");
@@ -7981,6 +8027,8 @@ function drawAlly(c, a, tt) {
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
   canvas.addEventListener("pointercancel", onUp);
+  document.addEventListener("fullscreenchange", onFullscreenChange);
+  document.addEventListener("webkitfullscreenchange", onFullscreenChange);
   window.addEventListener("resize", measure);
   window.addEventListener("orientationchange", () => window.setTimeout(measure, 200));
   if (window.visualViewport) window.visualViewport.addEventListener("resize", measure);
