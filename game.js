@@ -6121,8 +6121,6 @@ function drawAlly(c, a, tt) {
     if (mode === "splash") {
       const { o, inner } = overlay("splash");
       const top = h("div", "row top");
-      const hub = h("a", "hub", "← Hub"); hub.href = "/";
-      top.appendChild(hub);
       const topR = h("div", "row tiny-gap");
       const smub = button(musicLabel(), "small light musicbtn" + (save.musicMuted ? " muted" : ""), toggleMusic); smub.setAttribute("aria-label", "Toggle music");
       topR.appendChild(smub);
@@ -6354,8 +6352,6 @@ function drawAlly(c, a, tt) {
       const head = h("div", "row top");
       const ht = h("div", "");
       const topBar = h("div", "row tiny-gap");
-      const hub = h("a", "hub", "← Hub"); hub.href = "/";
-      topBar.appendChild(hub);
       topBar.appendChild(h("span", "verbadge", VERSION));
       ht.appendChild(topBar);
       ht.appendChild(h("div", "h1 big", "Starfall Rogue"));

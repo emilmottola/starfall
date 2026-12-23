@@ -450,3 +450,7 @@ body.game-page #stage { height: 100%; }
 .ach-tab.active { background: rgba(77,227,255,0.2); border-color: #4de3ff; color: #ffffff; }
 .caphint { margin: 4px 0 8px; padding: 6px 10px; border-radius: 8px; background: rgba(255,210,76,0.1); border: 1px solid rgba(255,210,76,0.38); color: #ffe388; font-size: 11.5px; font-weight: 650; text-align: center; }
 .ti-req.gate-locked { color: #ffd24c; }
+
+/* Standalone public build: no bounce / pull-to-refresh while dragging; safe areas respected by overlays and HUD. */
+html, body { overscroll-behavior: none; touch-action: none; background: #070814; }
+#game, #stage { touch-action: none; }
