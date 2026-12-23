@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.18';
+const VERSION = 'v0.19';
 const SECTOR_WAVES = 4;
 const BEAM_AST_TICK = 0.1; // v0.13: Ion Laser asteroid hit tick (was 0.28s)
 let selectedTechId = 'core';
@@ -219,7 +219,7 @@ const SHIPS = {
   viper: { name: "Viper Mk.IV", role: "Interceptor", sig: "ricochet", speed: 1.22, hull: 80, shield: 18, regen: 1, hitR: 7, color: "#4de3ff", blurb: "Fast and nimble with a tight hitbox. Exclusive Signature: Ricochet Crit Matrix (escalating crit & bouncing primary shots).", tags: ["Twin Pulse", "Ricochet Crit", "Light hull"] },
   bastion: { name: "Bastion", role: "Dreadnought", sig: "nova", speed: 0.86, hull: 150, shield: 36, regen: 0.9, hitR: 13, color: "#ffb347", blurb: "Heavy hull and shield with a Tri-Spread Cannon. Exclusive Signature: Reactive EMP Nova (per-wave automatic bullet-clear saves).", tags: ["Tri-Spread", "Reactive EMP", "Heavy hull"] },
   swarm: { name: "Swarmkeeper", role: "Carrier", sig: "drones", speed: 1, hull: 110, shield: 26, regen: 1.6, hitR: 10, color: "#9dff6a", blurb: "Carrier chassis with fast shield regen. Exclusive Signature: Wingman Drone Squadron (scales up to 5 autonomous homing drones).", tags: ["Wingman Drones", "Fast regen", "Carrier"] },
-  phantom: { name: "Phantom Mk.IX", role: "Stealth Trophy", sig: "phase", speed: 1.14, hull: 95, shield: 24, regen: 1.25, hitR: 8, color: "#ff5c9e", blurb: "Unlockable stealth hull with Kinetic Piercing Railgun. Exclusive Signature: Phase Overdrive (periodic phase-cloak bursts + homing seekers).", tags: ["Piercing Rail", "Phase Overdrive", "Trophy Hull"] }
+  phantom: { name: "Phantom Mk.IX", role: "Stealth Trophy", sig: "phase", speed: 1.14, hull: 95, shield: 24, regen: 1.25, hitR: 8, color: "#ff5c9e", blurb: "Unlockable stealth hull with Kinetic Piercing Railgun. Exclusive Signature: Phantom Flow (graze enemy bullets within your halo ring for decaying Fire Rate + Crit stacks).", tags: ["Piercing Rail", "Phantom Flow", "Trophy Hull"] }
 };
 const SHIP_UNLOCKS = {
   viper: { label: "Starter Hull", check: () => true, prog: () => ({ cur: 1, max: 1, txt: "Unlocked" }) },
@@ -294,20 +294,20 @@ const SIGNATURES = {
   phase: {
     id: "phase",
     ship: "phantom",
-    name: "Phase Overdrive",
-    short: "Phase Overdrive",
+    name: "Phantom Flow",
+    short: "Phantom Flow",
     desc: [
       "",
-      "Every 7.5s: 0.9s phase-cloak + 2 homing plasma seekers",
-      "Every 6.8s: 1.0s phase-cloak + 3 seekers (+20% DMG)",
-      "Every 6.2s: 1.1s phase-cloak + 4 seekers · kills shave 0.35s CD",
-      "Every 5.6s: 1.2s phase-cloak + 5 seekers (+40% DMG)",
-      "Every 5.0s: 1.35s phase-cloak + 6 heavy seekers · kills shave 0.55s CD"
+      "Graze enemy bullets in halo ring: +1 Flow stack (max 10) for up to +45% Fire Rate & +30% Crit; decays after 2.6s",
+      "Wider Graze Ring (+10%) · 2.9s decay grace · up to +45% Fire Rate & +30% Crit",
+      "Wider Graze Ring (+15%) · 3.2s grace · 18% slower Flow decay",
+      "Wider Graze Ring (+20%) · 3.5s grace · +20% Crit DMG at 6+ Flow stacks",
+      "Wider Graze Ring (+25%) · 3.8s grace · +35% Crit DMG at 6+ Flow stacks"
     ],
-    cd: [0, 7.5, 6.8, 6.2, 5.6, 5.0],
-    cloak: [0, 0.9, 1.0, 1.1, 1.2, 1.35],
-    bolts: [0, 2, 3, 4, 5, 6],
-    dmgMul: [0, 1, 1.2, 1.25, 1.4, 1.65]
+    ringR: [0, 40, 44, 46, 48, 50],
+    grace: [0, 2.6, 2.9, 3.2, 3.5, 3.8],
+    decay: [0, 1.0, 1.0, 0.82, 0.82, 0.78],
+    critDmg6: [0, 0, 0, 0, 0.20, 0.35]
   }
 };
 const AUX_COMBOS = {
@@ -433,13 +433,13 @@ function ensureContracts(arr) {
 const WEAPONS = {
   cannon: { name: "Main Cannon", desc: ["", "Starter barrels", "Extra barrel", "+25% damage", "Faster fire rate", "Full spread, +damage"] },
   missiles: { name: "Homing Micro-Missiles", desc: ["", "2 seeking missiles", "3 missiles", "+40% damage", "4 missiles, bigger splash", "5 missiles, heavy warheads"] },
-  arc: { name: "Arc Lightning Coil", desc: ["", "Chains to 2 enemies", "Chains to 3", "+damage", "Chains to 4", "Chains to 6, heavy arcs"] },
+  arc: { name: "Arc Lightning Coil", desc: ["", "Long-range arc locks mid-screen & chains to 2 foes", "Chains to 3 across wide formations", "+35% arc damage · wide jumps", "Chains to 4 across wide formations", "Chains to 6 · heavy high-voltage arcs"] },
   rail: { name: "Piercing Railgun", desc: ["", "One piercing beam", "Wider beam", "+damage", "Twin beams", "Triple beams, heavy"] },
   drones: { name: "Orbital Gun Drones", desc: ["", "1 circling drone", "2 drones", "Faster drone fire", "3 drones", "4 drones, +damage"] },
   nova: { name: "Reactive EMP Nova", desc: ["", "1 reactive save/wave — fires when a shot would hit you", "2 EMP saves/wave · wider blast radius", "3 EMP saves/wave · +50% EMP blast damage", "4 EMP saves/wave · wider threat clear", "5 EMP saves/wave · huge reactive blast & heavy DMG"] },
-  blades: { name: "Plasma Blades", desc: ["", "2 orbiting energy saw-blades slice nearby foes & rocks", "3 blades · wider orbit & +25% slice DMG", "4 blades · faster spin · shreds enemy armor", "5 blades · high-velocity razor ring (+35% DMG)", "6 hyper-blades · twin-tier sawstorm, heavy shred"] },
+  blades: { name: "Plasma Blades", desc: ["", "2 heavy orbiting bruiser saw-blades carve close-range foes & rocks", "3 blades · wider orbit & +25% slice DMG", "4 blades · faster spin · shreds enemy armor", "5 blades · high-velocity razor ring (+35% DMG)", "6 hyper-blades · twin-tier sawstorm, heavy shred"] },
   cryo: { name: "Cryo Lance", desc: ["", "Auto-locking frost beam chills 1 foe (-35% speed/fire)", "Chills 2 foes · longer freeze (2.8s) · +25% DMG", "Shatter Nova: chilled foes take +35% bonus shatter DMG", "Chills 3 foes · deep freeze (3.2s) · burst shatter", "Absolute Zero: 4 frost lances · heavy shatter blast"] },
-  grav: { name: "Gravity Pod", desc: ["", "Launches singularity well pulling foes inward then blasting", "Wider pull radius (+25%) & +35% collapse blast", "Stronger pull · weakens trapped enemies", "Twin Gravity Pods · bigger collapse shockwave", "Singularity Storm: twin heavy pods, huge collapse DMG"] }
+  grav: { name: "Gravity Pod", desc: ["", "Forward-drifting singularity pulls foes inward & slows enemy bullets ~50%", "Wider pull & slow field (+25%) · +35% collapse blast", "Stronger pull · deep bullet slow & heavy collapse", "Twin forward-drifting Gravity Pods · bigger shockwave", "Singularity Storm: twin heavy pods, huge collapse DMG"] }
 };
 const PASSIVES = {
   hull: { name: "Hull Repair", desc: "Repair 30 hull and add +12 max hull" },
@@ -630,12 +630,12 @@ const CORES = {
 };
 const CORE_IDS = ["glass", "aegis", "salvage", "overclock"];
 const PUPS = {
-  overdrive: { name: "OVERDRIVE", dur: 7.5, color: "#ffd23f", desc: "+65% fire rate" },
-  aegis: { name: "AEGIS WARD", dur: 5.5, color: "#4de3ff", desc: "Absorbs 2 hits (5.5s)" },
-  magnet: { name: "SCRAP MAGNET", dur: 7, color: "#5dffc2", desc: "Pulls scrap & keys (2x scrap)" },
-  emp: { name: "EMP SURGE", dur: 5.5, color: "#c8a2ff", desc: "Shockwaves clear bullets" },
-  homing: { name: "HOMING", dur: 8, color: "#ff7ad9", desc: "Timed Homing Optics: primary shots curve toward enemies" },
-  overclock: { name: "WEAPON SURGE", dur: 11, color: "#ff9f43", desc: "+1 Primary Weapon Level (Apex Lv.6 at max)" }
+  overdrive: { name: "OVERDRIVE", dur: 7.5, color: "#38bdf8", desc: "+65% fire rate" },
+  aegis: { name: "AEGIS WARD", dur: 5.5, color: "#38bdf8", desc: "Absorbs 2 hits (5.5s)" },
+  magnet: { name: "SCRAP MAGNET", dur: 7, color: "#f59e0b", desc: "Pulls scrap & keys (2x scrap)" },
+  emp: { name: "EMP SURGE", dur: 5.5, color: "#38bdf8", desc: "Shockwaves clear bullets" },
+  homing: { name: "HOMING", dur: 8, color: "#c084fc", desc: "Timed Homing Optics: primary shots curve toward enemies" },
+  overclock: { name: "WEAPON SURGE", dur: 11, color: "#c084fc", desc: "+1 Primary Weapon Level (Apex Lv.6 at max)" }
 };
 const COMBAT_BUFF_IDS = ["overdrive", "aegis", "emp", "homing", "overclock"];
 const PUP_IDS = ["overdrive", "aegis", "magnet", "emp", "overclock"];
@@ -885,8 +885,12 @@ function newRun(ship, save, w, h) {
     beamPulseT: 0,
     beamCritT: 0,
     ricochetBeams: [],
-    phaseCd: sig === "phase" ? 2.5 : 0,
+    phaseCd: 0,
     phaseCloakT: 0,
+    flowStacks: 0,
+    flowGrace: 0,
+    flowFlash: 0,
+    bladeSfxCd: 0,
     featuredId: fb ? fb.id : "",
     contractScrap: 0,
     contractKeys: 0,
@@ -1913,9 +1917,78 @@ function drawAlly(c, a, tt) {
   let confirmReset = false;
   let statsBack = "hangar";
   let achFilter = "all";
+  let hangarTab = "hangar";
+  let telFilter = "All";
+  let telSort = "pct_desc";
+  let telCopyMsg = "";
+  let telResetArm = false;
+  let telResetTimer = null;
+  const TELEMETRY_KEY = "starfall_telemetry_v1";
+  const freshTelemetry = () => ({ version: 1, runsByShip: {}, items: {} });
+  const loadTelemetry = () => {
+    try {
+      const raw = localStorage.getItem(TELEMETRY_KEY);
+      if (!raw) return freshTelemetry();
+      const o = JSON.parse(raw);
+      if (!o || typeof o !== "object") return freshTelemetry();
+      return {
+        version: 1,
+        runsByShip: (o.runsByShip && typeof o.runsByShip === "object") ? { ...o.runsByShip } : {},
+        items: (o.items && typeof o.items === "object") ? { ...o.items } : {}
+      };
+    } catch (_e) {
+      return freshTelemetry();
+    }
+  };
+  const storeTelemetry = (t) => {
+    try { localStorage.setItem(TELEMETRY_KEY, JSON.stringify(t)); } catch (_e) {}
+  };
+  const telMetaForCard = (card) => {
+    if (!card || !card.kind || !card.id) return null;
+    if (card.kind === "primary") return { key: "primary:" + card.id, name: (PRIMARIES[card.id] && PRIMARIES[card.id].name) || card.id, category: "Primary" };
+    if (card.kind === "aux") return { key: "aux:" + card.id, name: (WEAPONS[card.id] && WEAPONS[card.id].name) || card.id, category: "Aux" };
+    if (card.kind === "sig") return { key: "sig:" + card.id, name: (SIGNATURES[card.id] && SIGNATURES[card.id].name) || card.id, category: "Signature" };
+    if (card.kind === "core") return { key: "core:" + card.id, name: (CORES[card.id] && CORES[card.id].name) || card.id, category: "Core" };
+    if (card.kind === "passive") return { key: "passive:" + card.id, name: (PASSIVES[card.id] && PASSIVES[card.id].name) || card.id, category: "Passive" };
+    return null;
+  };
+  const recordTelemetryRun = (shipId) => {
+    if (!shipId) return;
+    const t = loadTelemetry();
+    t.runsByShip[shipId] = (t.runsByShip[shipId] || 0) + 1;
+    storeTelemetry(t);
+  };
+  const recordTelemetryOffered = (cards) => {
+    if (!Array.isArray(cards) || !cards.length) return;
+    const t = loadTelemetry();
+    for (const c of cards) {
+      const m = telMetaForCard(c);
+      if (!m) continue;
+      if (!t.items[m.key]) t.items[m.key] = { name: m.name, category: m.category, offered: 0, picked: 0 };
+      t.items[m.key].name = m.name;
+      t.items[m.key].category = m.category;
+      t.items[m.key].offered = (t.items[m.key].offered || 0) + 1;
+    }
+    storeTelemetry(t);
+  };
+  const recordTelemetryPicked = (card) => {
+    const m = telMetaForCard(card);
+    if (!m) return;
+    const t = loadTelemetry();
+    if (!t.items[m.key]) t.items[m.key] = { name: m.name, category: m.category, offered: 0, picked: 0 };
+    t.items[m.key].name = m.name;
+    t.items[m.key].category = m.category;
+    t.items[m.key].picked = (t.items[m.key].picked || 0) + 1;
+    storeTelemetry(t);
+  };
+  let ambientIdx = Math.floor(Math.random() * 5);
   let size = { w: 400, h: 760 };
   const setMode = (m) => {
-    if (m !== mode) inspectItem = null;
+    if (m !== mode) {
+      inspectItem = null;
+      if (m === "hangar" || m === "draft") ambientIdx = (ambientIdx + 1) % 5;
+      if (m !== "hangar") { telResetArm = false; telCopyMsg = ""; }
+    }
     mode = m;
     if ((m === "pause" || m === "draft") && run && !run.dead && !run.dying) saveRunCheckpoint();
     renderUI();
@@ -1928,14 +2001,19 @@ function drawAlly(c, a, tt) {
   const sfx = (kind, f0, f1, dur, vol) => {
     if (!muted) tone(kind, f0, f1, dur, vol);
   };
-  // ---------- Soundtrack Music Controller (v0.12) ----------
+  // ---------- Soundtrack Music Controller (v0.19: 5 Ambient tracks + single-active-track lock) ----------
   const MUSIC_URLS = {
     menu: "./audio/menu.mp3",
+    ambient1: "./audio/ambient_1.mp3",
+    ambient2: "./audio/ambient_2.mp3",
+    ambient3: "./audio/ambient_3.mp3",
+    ambient4: "./audio/ambient_4.mp3",
+    ambient5: "./audio/ambient_5.mp3",
     wave1: "./audio/wave1.mp3",
     wave2: "./audio/wave2.mp3",
     boss: "./audio/boss.mp3"
   };
-  const MUSIC_VOL = { menu: 0.28, wave1: 0.36, wave2: 0.36, boss: 0.42 };
+  const MUSIC_VOL = { menu: 0.28, ambient1: 0.26, ambient2: 0.26, ambient3: 0.26, ambient4: 0.26, ambient5: 0.26, wave1: 0.36, wave2: 0.36, boss: 0.42 };
   const musicTracks = {};
   let musicUnlocked = false;
   let musicSuspended = false;
@@ -2059,10 +2137,13 @@ function drawAlly(c, a, tt) {
     if (!save || save.musicMuted || document.hidden || musicSuspended) return null;
     if (mode === "play" && run) {
       if (run.boss || (run.enemies && run.enemies.some(vexAlive))) return "boss";
+      if ((run.wave || 1) <= 2 && !run.mini) {
+        return "ambient" + ((((run.wave || 1) - 1 + ambientIdx) % 5) + 1);
+      }
       const secIdx = Math.floor(Math.max(0, (run.wave || 1) - 1) / SECTOR_WAVES);
       return secIdx % 2 === 0 ? "wave1" : "wave2";
     }
-    return "menu";
+    return "ambient" + ((ambientIdx % 5) + 1);
   };
   const syncMusicNow = () => {
     const want = musicUnlocked ? desiredMusic() : null;
@@ -2144,14 +2225,7 @@ function drawAlly(c, a, tt) {
       } catch (_e) {}
     }
   };
-  window.__starfallState = () => ({
-    version: VERSION,
-    mode,
-    activeTrackKey,
-    playingTracks: Object.keys(musicTracks).filter((k) => musicTracks[k] && !musicTracks[k].paused),
-    loadedSprites: SPRITE_NAMES.filter((n) => SPRITES[n] && SPRITES[n].complete && SPRITES[n].naturalWidth > 0).length,
-    totalSprites: SPRITE_NAMES.length
-  });
+
   (() => {
     const s = loadSave();
     save = s;
@@ -2207,42 +2281,49 @@ function drawAlly(c, a, tt) {
       if (id === run2.primary) {
         if (run2.primaryLv < pCap) {
           const nextLv = run2.primaryLv + 1;
-          pool.push({ kind: "primary", id, tier: tierFor(run2.primaryLv), title: PRIMARIES[id].name + " Lv " + nextLv, desc: PRIMARIES[id].ranks[nextLv] || "Upgrade your Primary Mount" });
+          pool.push({ kind: "primary", id, w: 4.4, tier: tierFor(run2.primaryLv), title: PRIMARIES[id].name + " Lv " + nextLv, desc: PRIMARIES[id].ranks[nextLv] || "Upgrade your Primary Mount" });
         }
       } else {
-        pool.push({ kind: "primary", id, tier: "Rare", title: PRIMARIES[id].name, desc: "SWAP PRIMARY (keeps Lv " + run2.primaryLv + "): " + PRIMARIES[id].ranks[Math.min(5, run2.primaryLv)] });
+        pool.push({ kind: "primary", id, w: 1.5, tier: "Rare", title: PRIMARIES[id].name, desc: "SWAP PRIMARY (keeps Lv " + run2.primaryLv + "): " + PRIMARIES[id].ranks[Math.min(5, run2.primaryLv)] });
       }
     });
     if (run2.sig && (run2.sigLv || 1) < 5) {
       const sl = run2.sigLv || 1;
       const S = SIGNATURES[run2.sig];
-      if (S) pool.push({ kind: "sig", id: run2.sig, tier: tierFor(sl), title: "★ " + S.name + " Lv " + (sl + 1), desc: S.desc[sl + 1] });
+      if (S) pool.push({ kind: "sig", id: run2.sig, w: 2.8, tier: tierFor(sl), title: "★ " + S.name + " Lv " + (sl + 1), desc: S.desc[sl + 1] });
     }
     AUX_IDS.forEach((id) => {
       const l = auxLv(run2, id);
       if (l >= aCap) return;
-      if (l > 0) { pool.push({ kind: "aux", id, tier: tierFor(l), title: WEAPONS[id].name + " Lv " + (l + 1), desc: WEAPONS[id].desc[l + 1] }); return; }
+      if (l > 0) { pool.push({ kind: "aux", id, w: 3.8, tier: tierFor(l), title: WEAPONS[id].name + " Lv " + (l + 1), desc: WEAPONS[id].desc[l + 1] }); return; }
       const full = run2.aux.length >= run2.auxSlots;
-      pool.push({ kind: "aux", id, tier: id === "drones" ? "Common" : "Rare", title: WEAPONS[id].name, desc: (full ? "AUX FULL: tap to choose a slot to replace. " : "New aux weapon. ") + WEAPONS[id].desc[1], full });
+      pool.push({ kind: "aux", id, w: full ? 1.3 : 2.7, tier: id === "drones" ? "Common" : "Rare", title: WEAPONS[id].name, desc: (full ? "AUX FULL: tap to choose a slot to replace. " : "New aux weapon. ") + WEAPONS[id].desc[1], full });
     });
     CORE_IDS.forEach((id) => {
       if (id === run2.core) return;
-      pool.push({ kind: "core", id, tier: "Epic", title: CORES[id].name, desc: CORES[id].desc + (run2.core ? ". CORE: replaces " + CORES[run2.core].name : ". Fits your Core Module slot") });
+      pool.push({ kind: "core", id, w: 0.55, tier: "Epic", title: CORES[id].name, desc: CORES[id].desc + (run2.core ? ". CORE: replaces " + CORES[run2.core].name : ". Fits your Core Module slot") });
     });
     Object.keys(PASSIVES).forEach((id) => {
       if (id === "homing") return;
       const l = run2.pas[id];
       if (id === "rescue" && l >= 1) return;
       if (l >= 5 && id !== "hull") return;
-      pool.push({ kind: "passive", id, tier: l >= 3 ? "Rare" : "Common", title: PASSIVES[id].name, desc: PASSIVES[id].desc });
+      pool.push({ kind: "passive", id, w: 1.75, tier: l >= 3 ? "Rare" : "Common", title: PASSIVES[id].name, desc: PASSIVES[id].desc });
     });
     const picks = [];
+    let corePicked = 0;
     while (picks.length < 3 && pool.length > 0) {
-      const roll = Math.random();
-      const want = roll < 0.14 + run2.wave * 0.01 ? "Epic" : roll < 0.45 ? "Rare" : "Common";
-      let cands = pool.filter((c2) => c2.tier === want);
+      let cands = corePicked >= 1 ? pool.filter((c2) => c2.kind !== "core") : pool;
       if (cands.length === 0) cands = pool;
-      const c = cands[Math.floor(Math.random() * cands.length)];
+      let totalW = 0;
+      for (const c2 of cands) totalW += (c2.w || 1);
+      let roll = Math.random() * totalW;
+      let c = cands[cands.length - 1];
+      for (const c2 of cands) {
+        roll -= (c2.w || 1);
+        if (roll <= 0) { c = c2; break; }
+      }
+      if (c.kind === "core") corePicked++;
       picks.push(c);
       pool.splice(pool.indexOf(c), 1);
     }
@@ -2322,14 +2403,15 @@ function drawAlly(c, a, tt) {
         run2.sectorRerolls = (save.tech && save.tech.free_reroll) || 0;
       }
       let mi = Math.floor(Math.random() * MUTS.length);
-      if (n === 1) mi = Math.floor(Math.random() * 2);
+      if (n === 1) mi = 1 + Math.floor(Math.random() * 3); // v0.19: Wave 1 starts with combat/bounty mutator, not Asteroid Field
       if (mi === run2.lastMut) mi = (mi + 1) % MUTS.length;
       run2.lastMut = mi;
       run2.mutIdx = mi;
       run2.mutator = MUTS[mi].id;
       let ti = (n - 1) % WAVE_THEMES.length;
-      if (n === 2 || (n === 6 && run2.lastTheme !== 0)) ti = 0;
-      else if (n === 1) ti = 1;
+      if (n === 1) ti = 1;
+      else if (n === 2) ti = 2; // v0.19: don't force Asteroid Gauntlet on Wave 2
+      else if (n === 6 && run2.lastTheme !== 0) ti = 0;
       else {
         ti = Math.floor(Math.random() * WAVE_THEMES.length);
         if (ti === run2.lastTheme) ti = (ti + 1) % WAVE_THEMES.length;
@@ -2458,6 +2540,7 @@ function drawAlly(c, a, tt) {
     const run2 = newRun(shipId, save, size.w, size.h);
     run2.diff = DIFF_IDS.includes(save.difficulty) ? save.difficulty : "standard";
     run = run2;
+    recordTelemetryRun(shipId);
     startWave(run2, 1);
     sfx("triangle", 220, 660, 0.3, 0.08);
     setMode("play");
@@ -2493,6 +2576,7 @@ function drawAlly(c, a, tt) {
     if (!run2) return;
     ensureAudio();
     if (card.kind === "aux" && auxLv(run2, card.id) === 0 && run2.aux.length >= run2.auxSlots) { pendingAux = card; renderUI(); return; }
+    recordTelemetryPicked(card);
     if (card.kind === "primary") {
       if (card.id === run2.primary) run2.primaryLv = Math.min(primaryCap(), run2.primaryLv + 1);
       else run2.primary = card.id;
@@ -2535,6 +2619,7 @@ function drawAlly(c, a, tt) {
   const replaceAux = (slot) => {
     const run2 = run;
     if (!run2 || !pendingAux) return;
+    recordTelemetryPicked(pendingAux);
     if (slot >= 0 && slot < run2.aux.length) run2.aux[slot] = { id: pendingAux.id, lv: 1 };
     const cbNow = activeAuxCombo(run2);
     if (cbNow && cbNow.id !== run2.lastComboId) {
@@ -2557,6 +2642,7 @@ function drawAlly(c, a, tt) {
     }
     pendingAux = null;
     draft = rollDraft(run2);
+    recordTelemetryOffered(draft);
     sfx("square", 300, 600, 0.12, 0.05);
     renderUI();
   };
@@ -2641,7 +2727,7 @@ function drawAlly(c, a, tt) {
     if (run2.bioCells.length >= 4) return;
     run2.bioCells.push({ x, y, vy: 54, t: 0 });
   };
-  const rateMulOf = (run2) => (1 + 0.06 * tsum("rate", "rate2")) * ((run2.coreLv || 0) >= 2 ? 1.1 : 1) * (run2.core === "overclock" ? 1.3 : 1) * (run2.core === "aegis" ? 0.85 : 1) * (run2.pu.overdrive > 0 ? 1.65 : 1);
+  const rateMulOf = (run2) => (1 + 0.06 * tsum("rate", "rate2")) * ((run2.coreLv || 0) >= 2 ? 1.1 : 1) * (run2.core === "overclock" ? 1.3 : 1) * (run2.core === "aegis" ? 0.85 : 1) * (run2.pu.overdrive > 0 ? 1.65 : 1) * (run2.sig === "phase" && (run2.flowStacks || 0) > 0 ? (1 + 0.045 * Math.min(10, run2.flowStacks)) : 1);
   const recompute = (run2) => {
     const hullFrac = run2.hull / Math.max(1, run2.maxHull);
     let mh = run2.baseHull;
@@ -2780,9 +2866,7 @@ function drawAlly(c, a, tt) {
       run2.st.enemiesKilled++;
       recordContract("kills", 1);
       if (e.lastHitByAux) { run2.st.auxKills = (run2.st.auxKills || 0) + 1; recordContract("auxKills", 1); }
-      if (run2.sig === "phase" && (run2.sigLv || 1) >= 3) {
-        run2.phaseCd = Math.max(0, (run2.phaseCd || 0) - ((run2.sigLv || 1) >= 5 ? 0.55 : 0.35));
-      }
+
     }
     if (e.kind === "boss") {
       run2.st.bossesDefeated++;
@@ -2830,7 +2914,7 @@ function drawAlly(c, a, tt) {
           if (Math.random() < (hb >= 2 ? 0.45 : 0.25)) {
             const heal = Math.min(10, Math.max(0, run2.maxHull - run2.hull));
             run2.hull = Math.min(run2.maxHull, run2.hull + 10);
-            pop(run2, e.x, e.y - 22, heal > 0 ? "+10 HULL REPAIR" : "HULL FULL", "#5dffc2", 12);
+            pop(run2, e.x, e.y - 22, heal > 0 ? "+10 HULL REPAIR" : "HULL FULL", "#34d399", 12);
           }
         }
         pop(run2, e.x, e.y - 10, "CHAMPION DOWN!", "#ffd24c", 13);
@@ -3044,8 +3128,11 @@ function drawAlly(c, a, tt) {
     else if (Math.random() < 0.5) sfx("hit", 2400, 900, 0.05, 0.025);
   };
   const rollDmg = (run2, base) => {
-    const crit = Math.random() < run2.crit;
-    const d = base * (1 + 0.08 * tsum("fire", "fire2", "fire3")) * (1 + 0.1 * run2.dmgBoost) * (run2.core === "glass" ? 1.4 : 1) * (crit ? run2.critMul : 1) * (1 + 0.05 * (run2.overcharge || 0));
+    const flowStacks = run2.sig === "phase" ? Math.min(10, run2.flowStacks || 0) : 0;
+    const effCrit = Math.min(0.95, run2.crit + flowStacks * 0.03);
+    const crit = Math.random() < effCrit;
+    const flowCritDmg = (flowStacks >= 6 && SIGNATURES.phase.critDmg6) ? (SIGNATURES.phase.critDmg6[clamp(run2.sigLv || 1, 1, 5)] || 0) : 0;
+    const d = base * (1 + 0.08 * tsum("fire", "fire2", "fire3")) * (1 + 0.1 * run2.dmgBoost) * (run2.core === "glass" ? 1.4 : 1) * (crit ? (run2.critMul + flowCritDmg) : 1) * (1 + 0.05 * (run2.overcharge || 0));
     return { d, crit };
   };
   const buildPower = (run2) => {
@@ -3351,7 +3438,7 @@ function drawAlly(c, a, tt) {
       if (run2.mutator === "swarm") e.vy *= 1.15;
       run2.enemies.push(e);
     }
-    if (n >= 3 && run2.mutator !== "asteroids" && run2.spawned % 14 === 7 && run2.enemies.filter((x) => x.kind === "asteroid" && x.hp > 0).length < 1) {
+    if (n >= 3 && (n % 2 === 1) && run2.mutator !== "asteroids" && run2.waveTheme !== "asteroid_gauntlet" && run2.spawned % 18 === 10 && Math.random() < 0.55 && run2.enemies.filter((x) => x.kind === "asteroid" && x.hp > 0).length < 1) {
       run2.enemies.push(mkEnemy(run2, "asteroid", rnd(40, run2.w - 40), -45, rnd(-25, 25)));
     }
     return true;
@@ -4085,7 +4172,7 @@ function drawAlly(c, a, tt) {
       const emitters = l >= 5 ? [-12, 0, 12] : l >= 3 ? [-9, 9] : [0];
       const halfW = (l >= 2 ? 6.5 : 4.5) + (isApex ? 2 : 0);
       const maxHits = isApex ? 3 : l >= 4 ? 2 : 1;
-      const baseDps = 72 * corePrimMul * (1 + (l >= 2 ? 0.18 : 0) + (l >= 3 ? 0.22 : 0) + (l >= 4 ? 0.25 : 0) + (l >= 5 ? 0.30 : 0) + (isApex ? 0.25 : 0)) * rateMul;
+      const baseDps = 56 * corePrimMul * (1 + (l >= 2 ? 0.22 : 0) + (l >= 3 ? 0.26 : 0) + (l >= 4 ? 0.28 : 0) + (l >= 5 ? 0.32 : 0) + (isApex ? 0.28 : 0)) * rateMul;
       run2.beamTick += dt;
       run2.beamPulseT = Math.max(0, (run2.beamPulseT || 0) - dt);
       const doTick = run2.beamTick >= 0.08;
@@ -4163,23 +4250,25 @@ function drawAlly(c, a, tt) {
     if (run2.primary !== "beam" && run2.fireCd <= 0) {
       const l = lEff;
       const P = run2.primary;
-      let iv = P === "twin" ? 0.16 : P === "spread" ? 0.24 : 0.44;
+      let iv = P === "twin" ? 0.205 : P === "spread" ? 0.31 : 0.74;
       if (P === "twin") {
-        if (l >= 3) iv *= 0.85;
-        if (l >= 5) iv *= 0.87;
+        if (l >= 3) iv *= 0.84;
+        if (l >= 5) iv *= 0.85;
         if (isApex) iv *= 0.88;
       } else if (P === "spread") {
-        if (l >= 4) iv *= 0.85;
+        if (l >= 4) iv *= 0.82;
+        if (l >= 5) iv *= 0.90;
         if (isApex) iv *= 0.88;
       } else if (P === "prail") {
-        if (l >= 4) iv *= 0.83;
-        if (isApex) iv *= 0.88;
+        if (l >= 4) iv *= 0.80;
+        if (l >= 5) iv *= 0.88;
+        if (isApex) iv *= 0.86;
       }
       run2.fireCd = iv / rateMul;
       if (P === "prail") {
         const beams = l >= 5 ? 3 : l >= 3 ? 2 : 1;
         const wdt = (l >= 2 ? 28 : 18) + (save.tech.railarc || 0) * 6 + (isApex ? 8 : 0);
-        const railDmg = 48 * corePrimMul * (1 + (l >= 2 ? 0.20 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 4 ? 0.20 : 0) + (l >= 5 ? 0.25 : 0) + (isApex ? 0.25 : 0));
+        const railDmg = 54 * corePrimMul * (1 + (l >= 2 ? 0.20 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 4 ? 0.20 : 0) + (l >= 5 ? 0.25 : 0) + (isApex ? 0.25 : 0));
         const extraArc = isApex ? 5 : l >= 5 ? 4 : l >= 3 ? 2 : 0;
         for (let k = 0; k < beams; k++) {
           const bx = beams === 1 ? run2.px : run2.px + (k - (beams - 1) / 2) * (beams === 3 ? 28 : 34);
@@ -4255,25 +4344,16 @@ function drawAlly(c, a, tt) {
     const combo = activeAuxCombo(run2);
     const comboId = combo ? combo.id : "";
     const auxBonus = run2.featuredId === "aux_surge" ? 1.18 : 1;
-    if (run2.sig === "phase" && !run2.clearPhase && !(run2.intro > 0)) {
-      run2.phaseCloakT = Math.max(0, (run2.phaseCloakT || 0) - dt);
-      run2.phaseCd = (run2.phaseCd || 0) - dt;
-      if (run2.phaseCd <= 0 && run2.enemies.some(isTargetable)) {
+    if (run2.sig === "phase") {
+      run2.flowFlash = Math.max(0, (run2.flowFlash || 0) - dt);
+      if (run2.clearPhase || run2.intro > 0) {
+        run2.flowGrace = Math.max(0, (run2.flowGrace || 0) - dt * 0.35);
+      } else if ((run2.flowGrace || 0) > 0) {
+        run2.flowGrace = Math.max(0, run2.flowGrace - dt);
+      } else if ((run2.flowStacks || 0) > 0) {
         const plv = clamp(run2.sigLv || 1, 1, 5);
-        const PDEF = SIGNATURES.phase;
-        run2.phaseCd = PDEF.cd[plv];
-        const cloak = PDEF.cloak[plv];
-        run2.phaseCloakT = cloak;
-        run2.inv = Math.max(run2.inv, cloak);
-        const bolts = PDEF.bolts[plv];
-        for (let k = 0; k < bolts; k++) {
-          const ang = -Math.PI / 2 + (k - (bolts - 1) / 2) * 0.36;
-          const r = rollDmg(run2, 20 * PDEF.dmgMul[plv]);
-          run2.pshots.push({ x: run2.px, y: run2.py - 10, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, dmg: r.d, r: 4.2, pierce: 0, crit: r.crit, primary: "phase", homing: true });
-        }
-        run2.parts.push({ x: run2.px, y: run2.py, vx: 0, vy: 0, life: 0.32, max: 0.32, size: 54, color: "#ff5c9e", kind: "ring" });
-        pop(run2, run2.px, run2.py - 34, "PHASE OVERDRIVE!", "#ff8cc0", 12);
-        sfx("triangle", 520, 1240, 0.18, 0.06);
+        const dec = (SIGNATURES.phase.decay && SIGNATURES.phase.decay[plv]) || 1.0;
+        run2.flowStacks = Math.max(0, run2.flowStacks - dec * dt);
       }
     }
     if (auxLv(run2, "missiles") > 0) {
@@ -4310,7 +4390,7 @@ function drawAlly(c, a, tt) {
         let from = { x: run2.px, y: run2.py - 10 };
         const hit = [];
         const pts = [from.x, from.y];
-        let range = 230;
+        let range = 420;
         for (let k = 0; k < chains; k++) {
           let best = null;
           let bd = range * range;
@@ -4326,10 +4406,10 @@ function drawAlly(c, a, tt) {
           hit.push(best);
           pts.push(best.x, best.y);
           const chillMul = (comboId === "arc+cryo" && (best.chillT || 0) > 0) ? 1.3 : 1;
-          const r = rollDmg(run2, 14 * (1 + (l >= 3 ? 0.35 : 0) + (l >= 5 ? 0.4 : 0)) * run2.droneMul * auxBonus * chillMul);
+          const r = rollDmg(run2, 15 * (1 + (l >= 3 ? 0.35 : 0) + (l >= 5 ? 0.4 : 0)) * run2.droneMul * auxBonus * chillMul);
           damageEnemy(run2, best, r.d, r.crit, false, undefined, true);
           from = { x: best.x, y: best.y };
-          range = 170;
+          range = 245;
         }
         if (hit.length > 0) {
           run2.arcs.push({ pts, t: 0.16 });
@@ -4397,22 +4477,23 @@ function drawAlly(c, a, tt) {
       const rad = 62 + (bl >= 2 ? 10 : 0) + (bl >= 4 ? 8 : 0);
       const spin = (3.4 + bl * 0.58) * (1 + 0.2 * (save.tech.dronesyn || 0)) * (comboId === "blades+grav" ? 1.3 : 1);
       run2.bladeAng = (run2.bladeAng || 0) + spin * dt;
-      const bDmg = 23 * (1 + (bl >= 2 ? 0.25 : 0) + (bl >= 4 ? 0.35 : 0) + (bl >= 5 ? 0.35 : 0)) * run2.droneMul * auxBonus;
+      run2.bladeSfxCd = Math.max(0, (run2.bladeSfxCd || 0) - dt);
+      const bDmg = 34 * (1 + (bl >= 2 ? 0.25 : 0) + (bl >= 4 ? 0.35 : 0) + (bl >= 5 ? 0.35 : 0)) * run2.droneMul * auxBonus;
       for (let i = 0; i < count; i++) {
         const a = run2.bladeAng + (i * TAU) / count;
         const bx = run2.px + Math.cos(a) * rad;
         const by = run2.py + Math.sin(a) * rad;
         for (const e of run2.enemies) {
           if (!isTargetable(e) || (e.bladeCd || 0) > 0) continue;
-          const hr = e.r + 16;
+          const hr = e.r + 20;
           if (dist2(bx, by, e.x, e.y) < hr * hr) {
             if (e.kind === "asteroid") {
-              e.bladeCd = 0.14;
+              e.bladeCd = 0.11;
               damageEnemy(run2, e, bDmg, false, false, 3, true);
-              burst(run2, bx, by, "#ffd27a", 4, 110, 0.22, 2.4);
+              burst(run2, bx, by, "#ffd27a", 5, 130, 0.22, 2.6);
               continue;
             }
-            e.bladeCd = 0.22;
+            e.bladeCd = 0.17;
             let mul = 1;
             if (comboId === "blades+grav" && run2.gravPods.some((gp) => gp.travel <= 0 && dist2(gp.x, gp.y, e.x, e.y) < gp.rad * gp.rad)) mul *= 1.4;
             if (comboId === "blades+cryo") {
@@ -4430,7 +4511,9 @@ function drawAlly(c, a, tt) {
                 run2.arcs.push({ pts: [e.x, e.y, nb.x, nb.y], t: 0.13 });
               }
             }
-            burst(run2, bx, by, comboId === "blades+cryo" ? "#9ef6ff" : "#ff7ad9", 3, 90, 0.2, 2.2);
+            burst(run2, bx, by, comboId === "blades+cryo" ? "#9ef6ff" : "#ff7ad9", 5, 145, 0.22, 2.8);
+            if (run2.parts.length < 80) run2.parts.push({ x: bx, y: by, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 20, color: comboId === "blades+cryo" ? "#9ef6ff" : "#ff9ce6", kind: "ring" });
+            if ((run2.bladeSfxCd || 0) <= 0) { run2.bladeSfxCd = 0.09; sfx("sawtooth", 920, 420, 0.045, 0.024); }
           }
         }
       }
@@ -4474,8 +4557,8 @@ function drawAlly(c, a, tt) {
         const rad = (95 + (gl >= 2 ? 24 : 0) + (gl >= 5 ? 20 : 0)) * (1 + 0.12 * (save.tech.dronesyn || 0));
         const dmg = 34 * (1 + (gl >= 2 ? 0.35 : 0) + (gl >= 5 ? 0.45 : 0)) * run2.blastMul;
         for (let k = 0; k < count; k++) {
-          const ox = count === 1 ? 0 : (k === 0 ? -42 : 42);
-          run2.gravPods.push({ x: clamp(run2.px + ox, 40, run2.w - 40), y: run2.py - 20, vy: -360, travel: 0.38, life: 1.6, maxLife: 1.6, rad, dmg, lv: gl, t: 0 });
+          const ox = count === 1 ? 0 : (k === 0 ? -46 : 46);
+          run2.gravPods.push({ x: clamp(run2.px + ox, 40, run2.w - 40), y: run2.py - 26, vy: -470, travel: 0.50, life: 2.3, maxLife: 2.3, rad, dmg, lv: gl, t: 0 });
         }
         sfx("triangle", 280, 120, 0.18, 0.05);
       }
@@ -4484,12 +4567,13 @@ function drawAlly(c, a, tt) {
       gp.t += dt;
       if (gp.travel > 0) {
         gp.travel -= dt;
-        gp.y = clamp(gp.y + gp.vy * dt, 70, run2.h - 80);
-        gp.vy *= 1 - dt * 2.5;
+        gp.y = clamp(gp.y + gp.vy * dt, 64, run2.h - 80);
+        gp.vy *= 1 - dt * 1.9;
       } else {
         gp.life -= dt;
+        gp.y = clamp(gp.y - 34 * dt, 64, run2.h - 80);
         gp.comboTick = (gp.comboTick || 0) - dt;
-        const pullStr = gp.lv >= 3 ? 115 : 85;
+        const pullStr = gp.lv >= 3 ? 135 : 100;
         const trapped = [];
         for (const e of run2.enemies) {
           if (!isTargetable(e)) continue;
@@ -4598,6 +4682,7 @@ function drawAlly(c, a, tt) {
         run2.clearPhase = "done";
         run2.bannerT = 0; run2.banner = ""; run2.bannerSub = "";
         draft = rollDraft(run2);
+        recordTelemetryOffered(draft);
         rerolls = tsum("reroll", "reroll2") + ((run2.coreLv || 0) >= 4 ? 1 : 0);
         run2.shopRerolls = 0;
         setMode("draft");
@@ -5311,20 +5396,53 @@ function drawAlly(c, a, tt) {
       }
     }
     run2.missiles = run2.missiles.filter((m) => m.life > 0);
+    const activeGravs = (run2.gravPods || []).filter((gp) => gp.travel <= 0 && !gp.done);
+    const isPhantomFlow = run2.sig === "phase" && !run2.dying && !run2.dead && !run2.clearPhase && !(run2.intro > 0);
+    const flowPlv = isPhantomFlow ? clamp(run2.sigLv || 1, 1, 5) : 1;
+    const flowRingR = isPhantomFlow ? ((SIGNATURES.phase.ringR && SIGNATURES.phase.ringR[flowPlv]) || 40) : 0;
     for (const s of run2.eshots) {
+      let spdMul = 1;
+      s._gravSlow = false;
+      for (let gi = 0; gi < activeGravs.length; gi++) {
+        const gp = activeGravs[gi];
+        if (dist2(gp.x, gp.y, s.x, s.y) < gp.rad * gp.rad) {
+          spdMul = 0.48;
+          s._gravSlow = true;
+          break;
+        }
+      }
+      const sdt = dt * spdMul;
       if (s.oscAmp) {
-        s.t = (s.t || 0) + dt;
-        s.baseX = (s.baseX === undefined ? s.x : s.baseX) + s.vx * dt;
+        s.t = (s.t || 0) + sdt;
+        s.baseX = (s.baseX === undefined ? s.x : s.baseX) + s.vx * sdt;
         s.x = clamp(s.baseX + Math.sin(s.t * s.oscFreq + s.oscPh) * s.oscAmp, 10, run2.w - 10);
       } else {
-        s.x += s.vx * dt;
+        s.x += s.vx * sdt;
       }
-      if (run2.drift) s.vx += run2.drift * 1.15 * dt;
-      s.y += s.vy * dt;
+      if (run2.drift) s.vx += run2.drift * 1.15 * sdt;
+      s.y += s.vy * sdt;
       const rr = s.r + run2.hitR;
-      if (dist2(s.x, s.y, run2.px, run2.py) < rr * rr) {
+      const d2p = dist2(s.x, s.y, run2.px, run2.py);
+      if (d2p < rr * rr) {
         hurtPlayer(run2, s.dmg);
         s.y = 9999;
+      } else if (isPhantomFlow && !s._grazed) {
+        const gr = flowRingR + s.r;
+        if (d2p < gr * gr) {
+          s._grazed = true;
+          run2.flowStacks = Math.min(10, (run2.flowStacks || 0) + 1);
+          run2.flowGrace = (SIGNATURES.phase.grace && SIGNATURES.phase.grace[flowPlv]) || 2.6;
+          run2.flowFlash = 0.22;
+          const gx = run2.px + (s.x - run2.px) * 0.72;
+          const gy = run2.py + (s.y - run2.py) * 0.72;
+          for (let k = 0; k < 4; k++) {
+            if (run2.parts.length >= 80) break;
+            const ang = Math.random() * TAU;
+            const sp = rnd(55, 130);
+            run2.parts.push({ x: gx, y: gy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 0.22, max: 0.22, size: rnd(1.8, 3.0), color: k % 2 === 0 ? "#c084fc" : "#38bdf8", kind: "dot" });
+          }
+          sfx("sine", 1180 + Math.min(10, run2.flowStacks) * 45, 1680, 0.055, 0.032);
+        }
       }
     }
     run2.eshots = run2.eshots.filter((s) => s.y > -30 && s.y < run2.h + 30 && s.x > -30 && s.x < run2.w + 30);
@@ -5367,8 +5485,8 @@ function drawAlly(c, a, tt) {
       kd.x += kd.vx * dt; kd.y += kd.vy * dt;
       if (d < 26) {
         kd.got = true; run2.dataKeys++; run2.st.keysEarned++;
-        pop(run2, run2.px, run2.py - 36, "+1 DATA KEY", "#ffd24c", 14);
-        burst(run2, kd.x, kd.y, "#ffd24c", 10, 140, 0.35, 3);
+        pop(run2, run2.px, run2.py - 36, "+1 DATA KEY", "#facc15", 14);
+        burst(run2, kd.x, kd.y, "#facc15", 10, 140, 0.35, 3);
         sfx("triangle", 800, 1600, 0.2, 0.08);
       }
     }
@@ -5596,12 +5714,12 @@ function drawAlly(c, a, tt) {
       c.save();
       c.translate(s.x, s.y);
       c.rotate(tt * 3 + s.v);
-      c.fillStyle = "rgba(93,255,194,0.25)";
+      c.fillStyle = "rgba(245,158,11,0.28)";
       const gr = 5 + Math.min(4, s.v * 0.6);
       c.beginPath();
       c.arc(0, 0, gr * 1.8, 0, TAU);
       c.fill();
-      c.fillStyle = "#5dffc2";
+      c.fillStyle = "#f59e0b";
       const r = 3 + Math.min(4, s.v * 0.6);
       poly(c, [0, -r * 1.4, r, 0, 0, r * 1.4, -r, 0]);
       c.fill();
@@ -5741,9 +5859,9 @@ function drawAlly(c, a, tt) {
     }
     for (const bc of run2.bioCells) {
       c.save(); c.translate(bc.x, bc.y);
-      c.fillStyle = "#5dffc2"; c.globalAlpha = 0.28; c.beginPath(); c.arc(0, 0, 18, 0, TAU); c.fill(); c.globalAlpha = 1;
+      c.fillStyle = "#facc15"; c.globalAlpha = 0.28; c.beginPath(); c.arc(0, 0, 18, 0, TAU); c.fill(); c.globalAlpha = 1;
       c.rotate(bc.t * 3.2);
-      c.fillStyle = "#5dffc2"; c.strokeStyle = "#ffd24c"; c.lineWidth = 2;
+      c.fillStyle = "#facc15"; c.strokeStyle = "#fef9c3"; c.lineWidth = 2;
       poly(c, [0, -11, 10, -5, 10, 5, 0, 11, -10, 5, -10, -5]); c.fill(); c.stroke();
       c.restore();
       c.fillStyle = "#0b0e1f"; c.font = "bold 10px sans-serif"; c.textAlign = "center";
@@ -5833,7 +5951,14 @@ function drawAlly(c, a, tt) {
       c.restore();
     }
     for (const s of run2.eshots) {
-      c.fillStyle = "rgba(255,70,110,0.35)";
+      if (s._gravSlow) {
+        c.strokeStyle = "rgba(192,132,252,0.8)";
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(s.x, s.y, s.r * 2.15, 0, TAU);
+        c.stroke();
+      }
+      c.fillStyle = s._gravSlow ? "rgba(192,132,252,0.42)" : "rgba(255,70,110,0.35)";
       c.beginPath();
       c.arc(s.x, s.y, s.r * 1.9, 0, TAU);
       c.fill();
@@ -5889,10 +6014,14 @@ function drawAlly(c, a, tt) {
       const active = gp.travel <= 0;
       c.save(); c.translate(gp.x, gp.y);
       if (active) {
-        c.strokeStyle = "rgba(194,125,255,0.35)"; c.lineWidth = 1.6;
-        c.beginPath(); c.arc(0, 0, gp.rad * (0.4 + 0.6 * (gp.life / gp.maxLife)), 0, TAU); c.stroke();
-        c.strokeStyle = "rgba(194,125,255,0.18)"; c.lineWidth = 1;
-        c.beginPath(); c.arc(0, 0, gp.rad, 0, TAU); c.stroke();
+        c.fillStyle = "rgba(124,58,237,0.08)";
+        c.beginPath(); c.arc(0, 0, gp.rad, 0, TAU); c.fill();
+        c.strokeStyle = "rgba(192,132,252,0.45)"; c.lineWidth = 1.8;
+        c.beginPath(); c.arc(0, 0, gp.rad * (0.35 + 0.65 * (gp.life / gp.maxLife)), 0, TAU); c.stroke();
+        c.strokeStyle = "rgba(167,139,250,0.52)"; c.lineWidth = 1.4;
+        c.setLineDash([8, 6]);
+        c.beginPath(); c.arc(0, 0, gp.rad, -gp.t * 1.8, -gp.t * 1.8 + TAU); c.stroke();
+        c.setLineDash([]);
       }
       c.rotate(gp.t * 6);
       c.fillStyle = "#2b1048"; c.strokeStyle = "#d9a8ff"; c.lineWidth = 2;
@@ -6030,8 +6159,8 @@ function drawAlly(c, a, tt) {
     }
     for (const kd of run2.keyDrops) {
       c.save(); c.translate(kd.x, kd.y); c.rotate(Math.sin(tt * 4 + kd.t) * 0.25);
-      c.fillStyle = "rgba(255,210,76,0.28)"; c.beginPath(); c.arc(0, 0, 14, 0, TAU); c.fill();
-      c.fillStyle = "#ffd24c"; c.strokeStyle = "#fff4cc"; c.lineWidth = 1.5;
+      c.fillStyle = "rgba(250,204,21,0.28)"; c.beginPath(); c.arc(0, 0, 14, 0, TAU); c.fill();
+      c.fillStyle = "#facc15"; c.strokeStyle = "#fef9c3"; c.lineWidth = 1.5;
       poly(c, [0, -10, 8, 0, 0, 10, -8, 0]); c.fill(); c.stroke();
       c.fillStyle = "#2b1c00"; c.beginPath(); c.arc(0, 0, 2.8, 0, TAU); c.fill();
       c.restore();
@@ -6077,14 +6206,29 @@ function drawAlly(c, a, tt) {
         drawShip(c, run2.ship, run2.px, run2.py, 1.2 * (1 - 0.35 * clamp(run2.deathT / 1.35, 0, 1)), tt, false);
         c.restore();
       } else drawShip(c, run2.ship, run2.px, run2.py, 1.2, tt, true, run2.bank || 0);
-      if ((run2.phaseCloakT || 0) > 0) { c.strokeStyle = "rgba(255,92,158,0.88)"; c.lineWidth = 2.8; c.beginPath(); c.arc(run2.px, run2.py, 32 + Math.sin(tt * 28) * 2, 0, TAU); c.stroke(); c.fillStyle = "rgba(255,92,158,0.16)"; c.beginPath(); c.arc(run2.px, run2.py, 32, 0, TAU); c.fill(); }
-      if (run2.kestrelBarrier > 0) { c.strokeStyle = "rgba(77,227,255,0.75)"; c.lineWidth = 2.5; c.setLineDash([8, 4]); c.beginPath(); c.arc(run2.px, run2.py, 44, -tt * 1.5, -tt * 1.5 + TAU); c.stroke(); c.setLineDash([]); }
-      if (run2.pu.aegis > 0) { c.strokeStyle = "rgba(77,227,255,0.9)"; c.lineWidth = 3; c.beginPath(); c.arc(run2.px, run2.py, 36, 0, TAU); c.stroke(); c.fillStyle = "rgba(77,227,255,0.12)"; c.beginPath(); c.arc(run2.px, run2.py, 36, 0, TAU); c.fill(); }
-      if (run2.pu.overdrive > 0) { c.strokeStyle = "rgba(255,210,63,0.8)"; c.lineWidth = 2; c.beginPath(); c.arc(run2.px, run2.py, 33 + Math.sin(tt * 20) * 2, 0, TAU); c.stroke(); }
-      if (run2.pu.magnet > 0) { c.strokeStyle = "rgba(93,255,194,0.7)"; c.lineWidth = 2; c.setLineDash([4, 6]); c.beginPath(); c.arc(run2.px, run2.py, 40, tt * 2, tt * 2 + TAU); c.stroke(); c.setLineDash([]); }
-      if (run2.pu.emp > 0) { c.strokeStyle = "rgba(200,162,255,0.8)"; c.lineWidth = 2; c.beginPath(); c.arc(run2.px, run2.py, 28, 0, TAU); c.stroke(); }
+      if (run2.sig === "phase" && !run2.dying && !run2.clearPhase) {
+        const plv = clamp(run2.sigLv || 1, 1, 5);
+        const gr = (SIGNATURES.phase.ringR && SIGNATURES.phase.ringR[plv]) || 40;
+        const frac = clamp((run2.flowStacks || 0) / 10, 0, 1);
+        const fl = clamp((run2.flowFlash || 0) / 0.22, 0, 1);
+        c.strokeStyle = "rgba(192,132,252," + (0.24 + frac * 0.34 + fl * 0.38).toFixed(2) + ")";
+        c.lineWidth = 1.2 + fl * 1.6;
+        c.setLineDash([5, 5]);
+        c.beginPath(); c.arc(run2.px, run2.py, gr, tt * 0.9, tt * 0.9 + TAU); c.stroke();
+        c.setLineDash([]);
+        if (frac > 0.01) {
+          c.strokeStyle = fl > 0.2 ? "#38bdf8" : "rgba(56,189,248," + (0.45 + frac * 0.45).toFixed(2) + ")";
+          c.lineWidth = 2.2;
+          c.beginPath(); c.arc(run2.px, run2.py, gr + 2, -Math.PI / 2, -Math.PI / 2 + TAU * frac); c.stroke();
+        }
+      }
+      if (run2.kestrelBarrier > 0) { c.strokeStyle = "rgba(56,189,248,0.75)"; c.lineWidth = 2.5; c.setLineDash([8, 4]); c.beginPath(); c.arc(run2.px, run2.py, 44, -tt * 1.5, -tt * 1.5 + TAU); c.stroke(); c.setLineDash([]); }
+      if (run2.pu.aegis > 0) { c.strokeStyle = "rgba(56,189,248,0.9)"; c.lineWidth = 3; c.beginPath(); c.arc(run2.px, run2.py, 36, 0, TAU); c.stroke(); c.fillStyle = "rgba(56,189,248,0.12)"; c.beginPath(); c.arc(run2.px, run2.py, 36, 0, TAU); c.fill(); }
+      if (run2.pu.overdrive > 0) { c.strokeStyle = "rgba(56,189,248,0.85)"; c.lineWidth = 2; c.beginPath(); c.arc(run2.px, run2.py, 33 + Math.sin(tt * 20) * 2, 0, TAU); c.stroke(); }
+      if (run2.pu.magnet > 0) { c.strokeStyle = "rgba(245,158,11,0.78)"; c.lineWidth = 2; c.setLineDash([4, 6]); c.beginPath(); c.arc(run2.px, run2.py, 40, tt * 2, tt * 2 + TAU); c.stroke(); c.setLineDash([]); }
+      if (run2.pu.emp > 0) { c.strokeStyle = "rgba(56,189,248,0.8)"; c.lineWidth = 2; c.beginPath(); c.arc(run2.px, run2.py, 28, 0, TAU); c.stroke(); }
       if (run2.pu.overclock > 0) {
-        c.strokeStyle = "rgba(255,159,67,0.88)"; c.lineWidth = 2.2;
+        c.strokeStyle = "rgba(192,132,252,0.88)"; c.lineWidth = 2.2;
         c.beginPath(); c.arc(run2.px, run2.py, 31 + Math.sin(tt * 16) * 1.5, 0, TAU); c.stroke();
       }
       if (auxLv(run2, "nova") > 0 && (run2.novaCharges || 0) > 0 && !run2.dying) {
@@ -6219,12 +6363,21 @@ function drawAlly(c, a, tt) {
         c.textAlign = "left"; c.font = "bold 9px sans-serif";
         const ch = run2.novaCharges || 0;
         if (ch > 0) {
-          c.fillStyle = "#4de3ff";
+          c.fillStyle = "#38bdf8";
           c.fillText("◉ EMP ×" + ch, 10, y + 8);
         } else {
           c.fillStyle = "#7f96b8";
           c.fillText("◎ EMP 0", 10, y + 8);
         }
+      }
+      if (run2.sig === "phase" && (run2.flowStacks || 0) > 0.05) {
+        const y = top + (act.length + (auxLv(run2, "nova") > 0 ? 1 : 0)) * 14;
+        const st = Math.min(10, Math.ceil(run2.flowStacks));
+        c.textAlign = "left"; c.font = "bold 9px sans-serif";
+        c.fillStyle = "#c084fc";
+        c.fillText("◈ FLOW ×" + st, 10, y + 8);
+        c.fillStyle = "rgba(255,255,255,0.15)"; c.fillRect(72, y + 2, 58, 6);
+        c.fillStyle = st >= 8 ? "#38bdf8" : "#c084fc"; c.fillRect(72, y + 2, 58 * clamp(run2.flowStacks / 10, 0, 1), 6);
       }
     }
     if (run2.mutator === "ion" && run2.graceT <= 0) {
@@ -6570,10 +6723,10 @@ function drawAlly(c, a, tt) {
       const P = PRIMARIES[r.primary];
       const l = r.primaryLv;
       const rateMul = rateMulOf(r);
-      const baseIv = r.primary === "twin" ? 0.16 : r.primary === "spread" ? 0.24 : 0.44;
+      const baseIv = r.primary === "twin" ? 0.205 : r.primary === "spread" ? 0.31 : 0.74;
       const iv = (l >= 4 ? baseIv * 0.8 : baseIv) / rateMul;
       const dmgMul = (1 + 0.08 * tsum("fire", "fire2", "fire3")) * (1 + 0.1 * r.dmgBoost) * (r.core === "glass" ? 1.4 : 1) * (1 + 0.05 * (r.overcharge || 0));
-      const baseD = r.primary === "prail" ? 48 * (1 + (l >= 2 ? 0.2 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 4 ? 0.2 : 0) + (l >= 5 ? 0.25 : 0)) : r.primary === "beam" ? 72 * (1 + (l >= 2 ? 0.18 : 0) + (l >= 3 ? 0.22 : 0) + (l >= 4 ? 0.25 : 0) + (l >= 5 ? 0.30 : 0)) : (r.primary === "spread" ? 11.5 * (1 + 0.1 * (save.tech.choke || 0)) : 7.6) * (1 + (l >= 2 ? 0.15 : 0) + (l >= 4 ? 0.15 : 0) + (l >= 5 ? 0.2 : 0));
+      const baseD = r.primary === "prail" ? 54 * (1 + (l >= 2 ? 0.2 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 4 ? 0.2 : 0) + (l >= 5 ? 0.25 : 0)) : r.primary === "beam" ? 56 * (1 + (l >= 2 ? 0.22 : 0) + (l >= 3 ? 0.26 : 0) + (l >= 4 ? 0.28 : 0) + (l >= 5 ? 0.32 : 0)) : (r.primary === "spread" ? 11.5 * (1 + 0.1 * (save.tech.choke || 0)) : 7.6) * (1 + (l >= 2 ? 0.15 : 0) + (l >= 4 ? 0.15 : 0) + (l >= 5 ? 0.2 : 0));
       title = P.name + " · Lv " + l + "/5";
       sub = "Primary Mount";
       lines.push("Lv " + l + ": " + (P.ranks ? P.ranks[l] : P.desc));
@@ -6600,6 +6753,7 @@ function drawAlly(c, a, tt) {
       if (sl < 5) lines.push("Next (Lv " + (sl + 1) + "): " + S.desc[sl + 1]);
       if (r.sig === "nova") lines.push("Wave charges: " + (r.novaCharges || 0) + " / " + sl + " (refills every wave).");
       if (r.sig === "ricochet") lines.push("Total Crit: " + Math.round(r.crit * 100) + "% · Crit DMG: " + Math.round(r.critMul * 100) + "%");
+      if (r.sig === "phase") lines.push("Graze Ring: " + ((S.ringR && S.ringR[sl]) || 40) + "px · Grace: " + ((S.grace && S.grace[sl]) || 2.6) + "s · Max +45% Fire Rate & +30% Crit.");
     } else if (it.kind === "aux") {
       const a = r.aux[it.slot];
       if (!a) return null;
@@ -7001,6 +7155,101 @@ function drawAlly(c, a, tt) {
       hBtns.appendChild(mb);
       head.appendChild(hBtns);
       inner.appendChild(head);
+      const hTabs = h("div", "hangar-tabs");
+      const htMain = button("🚀 Hangar", "mini ach-tab" + (hangarTab === "hangar" ? " active" : ""), () => { hangarTab = "hangar"; telResetArm = false; renderUI(); });
+      const htTel = button("📈 Telemetry", "mini ach-tab" + (hangarTab === "telemetry" ? " active" : ""), () => { hangarTab = "telemetry"; telResetArm = false; renderUI(); });
+      hTabs.appendChild(htMain);
+      hTabs.appendChild(htTel);
+      inner.appendChild(hTabs);
+      if (hangarTab === "telemetry") {
+        const tel = loadTelemetry();
+        const totalRuns = Object.values(tel.runsByShip || {}).reduce((a, b) => a + (b || 0), 0);
+        inner.appendChild(h("div", "section", "Runs by Ship (" + totalRuns + " recorded)"));
+        const shipRow = h("div", "tel-ships");
+        SHIP_IDS.forEach((sid) => {
+          const ch = h("div", "tel-chip");
+          ch.appendChild(h("span", "tiny", SHIPS[sid].name));
+          ch.appendChild(h("strong", "", String((tel.runsByShip && tel.runsByShip[sid]) || 0)));
+          shipRow.appendChild(ch);
+        });
+        inner.appendChild(shipRow);
+        const fRow = h("div", "ach-tabs");
+        ["All", "Primary", "Aux", "Signature", "Core", "Passive"].forEach((cat) => {
+          fRow.appendChild(button(cat, "mini ach-tab" + (telFilter === cat ? " active" : ""), () => { telFilter = cat; renderUI(); }));
+        });
+        inner.appendChild(fRow);
+        const sRow = h("div", "row small-gap tel-actions");
+        const sortLabel = telSort === "pct_desc" ? "Sort: Pick % ↓" : telSort === "pct_asc" ? "Sort: Pick % ↑" : "Sort: Offered ↓";
+        sRow.appendChild(button(sortLabel, "mini", () => {
+          telSort = telSort === "pct_desc" ? "pct_asc" : telSort === "pct_asc" ? "offered" : "pct_desc";
+          renderUI();
+        }));
+        sRow.appendChild(button(telCopyMsg || "Copy JSON", "mini primary", () => {
+          const jsonStr = JSON.stringify(loadTelemetry(), null, 2);
+          const done = () => { telCopyMsg = "Copied!"; renderUI(); setTimeout(() => { telCopyMsg = ""; if (mode === "hangar" && hangarTab === "telemetry") renderUI(); }, 1800); };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(jsonStr).then(done).catch(() => {
+              const ta = document.createElement("textarea"); ta.value = jsonStr; ta.style.position = "fixed"; ta.style.opacity = "0";
+              document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (_e) {} document.body.removeChild(ta); done();
+            });
+          } else {
+            const ta = document.createElement("textarea"); ta.value = jsonStr; ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (_e) {} document.body.removeChild(ta); done();
+          }
+        }));
+        sRow.appendChild(button(telResetArm ? "Tap again to confirm" : "Reset Stats", "mini" + (telResetArm ? " warn" : ""), () => {
+          if (!telResetArm) {
+            telResetArm = true;
+            if (telResetTimer) clearTimeout(telResetTimer);
+            telResetTimer = setTimeout(() => { telResetArm = false; if (mode === "hangar" && hangarTab === "telemetry") renderUI(); }, 4000);
+            renderUI();
+          } else {
+            telResetArm = false;
+            if (telResetTimer) { clearTimeout(telResetTimer); telResetTimer = null; }
+            storeTelemetry(freshTelemetry());
+            renderUI();
+          }
+        }));
+        inner.appendChild(sRow);
+        const rows = Object.values(tel.items || {}).filter((it) => it && (telFilter === "All" || it.category === telFilter)).map((it) => ({
+          name: it.name,
+          category: it.category,
+          offered: it.offered || 0,
+          picked: it.picked || 0,
+          pct: (it.offered || 0) > 0 ? Math.round(((it.picked || 0) / it.offered) * 100) : 0
+        }));
+        rows.sort((a, b) => {
+          if (telSort === "pct_desc") return (b.pct - a.pct) || (b.offered - a.offered);
+          if (telSort === "pct_asc") return (a.pct - b.pct) || (b.offered - a.offered);
+          return (b.offered - a.offered) || (b.pct - a.pct);
+        });
+        if (!rows.length) {
+          inner.appendChild(h("div", "card desc", "No draft picks recorded yet. Play a run and draft upgrades to start tracking local pick-rate telemetry."));
+        } else {
+          const tbl = h("div", "tel-table");
+          const hdr = h("div", "tel-row tel-hdr");
+          hdr.appendChild(h("span", "tel-name", "Item"));
+          hdr.appendChild(h("span", "tel-cat", "Cat"));
+          hdr.appendChild(h("span", "tel-num", "Off"));
+          hdr.appendChild(h("span", "tel-num", "Pick"));
+          hdr.appendChild(h("span", "tel-pct", "Pick %"));
+          tbl.appendChild(hdr);
+          for (const r of rows) {
+            const outlier = r.offered >= 3 ? (r.pct >= 70 ? " tel-high" : r.pct <= 15 ? " tel-low" : "") : "";
+            const rw = h("div", "tel-row" + outlier);
+            rw.appendChild(h("span", "tel-name", r.name));
+            rw.appendChild(h("span", "tel-cat", r.category));
+            rw.appendChild(h("span", "tel-num", String(r.offered)));
+            rw.appendChild(h("span", "tel-num", String(r.picked)));
+            rw.appendChild(h("span", "tel-pct", r.pct + "%"));
+            tbl.appendChild(rw);
+          }
+          inner.appendChild(tbl);
+          inner.appendChild(h("div", "tiny mt4", "Outliers highlighted at 3+ offers: green >=70% (always-pick), rose <=15% (rarely picked). Local only."));
+        }
+        ui.appendChild(o);
+        return;
+      }
       const stats = h("div", "stats stats4");
       [["Scrap", "\u25C6 " + save.scrap, "scrapcard"], ["Data Keys", "\u26B7 " + (save.keys || 0), "keycard"], ["Best wave", String(save.bestWave), ""], ["Best score", String(save.bestScore), ""]].forEach((m) => {
         const c = h("div", "card stat-card" + (m[2] ? " " + m[2] : "")); c.appendChild(h("div", "tiny", m[0])); c.appendChild(h("div", "statv", m[1])); stats.appendChild(c);

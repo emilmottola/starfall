@@ -450,3 +450,20 @@ body.game-page #stage { height: 100%; }
 .ach-tab.active { background: rgba(77,227,255,0.2); border-color: #4de3ff; color: #ffffff; }
 .caphint { margin: 4px 0 8px; padding: 6px 10px; border-radius: 8px; background: rgba(255,210,76,0.1); border: 1px solid rgba(255,210,76,0.38); color: #ffe388; font-size: 11.5px; font-weight: 650; text-align: center; }
 .ti-req.gate-locked { color: #ffd24c; }
+
+/* v0.19: Hangar Telemetry Tab */
+.hangar-tabs { display: flex; gap: 6px; margin: 4px 0 8px; }
+.hangar-tabs .ach-tab { flex: 1; text-align: center; padding: 7px 10px; font-weight: 700; }
+.tel-ships { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.tel-chip { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09); font-size: 12px; color: #e8f1ff; }
+.tel-actions { flex-wrap: wrap; margin: 6px 0 8px; }
+.tel-table { display: flex; flex-direction: column; gap: 4px; }
+.tel-row { display: grid; grid-template-columns: 1fr 64px 36px 38px 50px; gap: 4px; align-items: center; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.07); font-size: 11.5px; color: #dce9ff; }
+.tel-row.tel-hdr { background: rgba(77,227,255,0.08); border-color: rgba(77,227,255,0.22); font-weight: 700; color: #9ad8ff; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.tel-row.tel-high { border-color: rgba(52,211,153,0.55); background: rgba(52,211,153,0.10); }
+.tel-row.tel-high .tel-pct { color: #34d399; font-weight: 800; }
+.tel-row.tel-low { border-color: rgba(251,113,133,0.55); background: rgba(251,113,133,0.10); }
+.tel-row.tel-low .tel-pct { color: #fb7185; font-weight: 800; }
+.tel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.tel-cat { color: #9fb3d9; font-size: 10.5px; }
+.tel-num, .tel-pct { text-align: right; font-variant-numeric: tabular-nums; }
