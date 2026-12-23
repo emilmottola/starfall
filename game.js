@@ -4212,18 +4212,14 @@ function drawAlly(c, a, tt) {
       hasNonAst = true;
       const cnt = counts.get(e) || 0;
       const d = Math.max(0, Math.hypot(e.x - x, e.y - y) - e.r);
-      if (cnt < bestCnt || (cnt === bestCnt && d < bestD)) {
-        bestCnt = cnt; bestD = d; best = e;
-      }
+      if (cnt < bestCnt || (cnt === bestCnt && d < bestD)) { bestCnt = cnt; bestD = d; best = e; }
     }
     if (best || hasNonAst) return best;
     for (const e of run2.enemies) {
       if (!isTargetable(e) || e.kind !== "asteroid") continue;
       const cnt = counts.get(e) || 0;
       const d = Math.max(0, Math.hypot(e.x - x, e.y - y) - e.r);
-      if (cnt < bestCnt || (cnt === bestCnt && d < bestD)) {
-        bestCnt = cnt; bestD = d; best = e;
-      }
+      if (cnt < bestCnt || (cnt === bestCnt && d < bestD)) { bestCnt = cnt; bestD = d; best = e; }
     }
     return best;
   };
@@ -5527,6 +5523,263 @@ function drawAlly(c, a, tt) {
     }
     run2.eshots = run2.eshots.filter((s) => s.y > -30 && s.y < run2.h + 30 && s.x > -30 && s.x < run2.w + 30);
     const mag = run2.pu.magnet > 0 ? 4000 : run2.magnet * (1 + 0.45 * run2.pas.magnet) * (run2.core === "salvage" ? 1.6 : 1);
+    for (const s of run2.scraps) {
+      const d = Math.sqrt(dist2(s.x, s.y, run2.px, run2.py));
+      if (d < mag) {
+        const k = clamp(1 - d / mag, 0, 1);
+        const damp = Math.max(0, 1 - dt * (6 + 12 * k));
+        const lockSpd = 200 + 820 * k * k;
+        const nx = (run2.px - s.x) / (d + 0.01), ny = (run2.py - s.y) / (d + 0.01);
+        s.vx = s.vx * damp + nx * lockSpd * (1 - damp);
+        s.vy = s.vy * damp + ny * lockSpd * (1 - damp);
+      } else {
+        s.vy += 30 * dt;
+        s.vx *= Math.max(0, 1 - dt);
+      }
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (d < 18 + run2.hitR) {
+        { const got = run2.pu.magnet > 0 ? s.v * 2 : s.v; run2.scrap += got; run2.scrapEarned += got; run2.st.scrapEarned += got; }
+        s.v = -1;
+        pop(run2, run2.px + rnd(-10, 10), run2.py - 26, "+" + Math.round(run2.scrap), "#7cf7c4", 0.1);
+        run2.pops.pop();
+        sfx("sine", 1200, 1800, 0.05, 0.025);
+      }
+    }
+    run2.scraps = run2.scraps.filter((s) => s.v > 0 && s.y < run2.h + 30);
+    for (const kd of run2.keyDrops) {
+      kd.t += dt;
+      const d = Math.sqrt(dist2(kd.x, kd.y, run2.px, run2.py));
+      if (d < mag * 1.25) {
+        const k = clamp(1 - d / (mag * 1.25), 0, 1);
+        const damp = Math.max(0, 1 - dt * (6 + 12 * k));
+        const lockSpd = 240 + 860 * k * k;
+        const nx = (run2.px - kd.x) / (d + 0.01), ny = (run2.py - kd.y) / (d + 0.01);
+        kd.vx = kd.vx * damp + nx * lockSpd * (1 - damp);
+        kd.vy = kd.vy * damp + ny * lockSpd * (1 - damp);
+      } else { kd.vy += 28 * dt; kd.vx *= Math.max(0, 1 - dt); }
+      kd.x += kd.vx * dt; kd.y += kd.vy * dt;
+      if (d < 26) {
+        kd.got = true; run2.dataKeys++; run2.st.keysEarned++;
+        pop(run2, run2.px, run2.py - 36, "+1 DATA KEY", "#facc15", 14);
+        burst(run2, kd.x, kd.y, "#facc15", 10, 140, 0.35, 3);
+        sfx("triangle", 800, 1600, 0.2, 0.08);
+      }
+    }
+    run2.keyDrops = run2.keyDrops.filter((kd) => !kd.got && kd.y < run2.h + 40);
+    updateTeles(run2, dt);
+    updateHazards(run2, dt);
+    // timed power-ups (v0.8: exclusive combat buff slot + scrap-only Magnet)
+    for (const k of PUP_IDS) run2.pu[k] = Math.max(0, run2.pu[k] - dt);
+    run2.pu.homing = Math.max(0, run2.pu.homing - dt);
+    if (run2.pu.aegis <= 0) run2.aegisCharges = 0;
+    if (run2.activeBuff && run2.pu[run2.activeBuff] <= 0) run2.activeBuff = null;
+    // v0.20: EMP pickup is a 30s Armed Reactive Charge (triggers in hurtPlayer only when needed)
+    for (const p of run2.pups) {
+      p.t += dt;
+      p.y += p.vy * dt;
+      p.x += Math.sin(p.t * 3) * 25 * dt;
+      // Soft close-range magnetism for buff orbs (~118px); Scrap Magnet remains scrap/keys only
+      const pd2 = dist2(p.x, p.y, run2.px, run2.py);
+      if (pd2 < 118 * 118 && pd2 > 1) {
+        const pd = Math.sqrt(pd2);
+        const pull = (190 + (1 - pd / 118) * 150) * dt;
+        p.x += ((run2.px - p.x) / pd) * pull;
+        p.y += ((run2.py - p.y) / pd) * pull;
+      }
+      if (pd2 < 34 * 34) {
+        p.got = true;
+        run2.st.powerUpsCollected++;
+    recordContract("pups", 1);
+        if (p.kind === "magnet") {
+          run2.pu.magnet = PUPS.magnet.dur;
+          pop(run2, run2.px, run2.py - 40, PUPS.magnet.name + "!", PUPS.magnet.color, 14);
+        } else if (p.kind === "emp") {
+          const refreshed = run2.pu.emp > 0;
+          run2.pu.emp = PUPS.emp.dur;
+          pop(run2, run2.px, run2.py - 40, refreshed ? "EMP REFRESHED (30s)" : "EMP ARMED (30s)", PUPS.emp.color, 14);
+        } else {
+          const prev = activateCombatBuff(run2, p.kind);
+          const lbl = prev ? PUPS[p.kind].name + " (REPLACED)" : PUPS[p.kind].name + "!";
+          pop(run2, run2.px, run2.py - 40, lbl, PUPS[p.kind].color, 14);
+        }
+        burst(run2, p.x, p.y, PUPS[p.kind].color, 12, 150, 0.4, 3);
+        sfx("triangle", 600, 1400, 0.25, 0.08);
+      }
+    }
+    run2.pups = run2.pups.filter((p) => !p.got && p.y < run2.h + 30);
+    // Boss 2 (Hive Sovereign) fight-specific Bio-Disruptor Cells (stack to 3, never touch normal buffs)
+    for (const bc of run2.bioCells) {
+      bc.t += dt;
+      bc.y += bc.vy * dt;
+      bc.x += Math.sin(bc.t * 4) * 18 * dt;
+      const d = Math.sqrt(dist2(bc.x, bc.y, run2.px, run2.py)) || 1;
+      if (d < 95) { bc.x += (run2.px - bc.x) / d * 210 * dt; bc.y += (run2.py - bc.y) / d * 210 * dt; }
+      if (d < 30) {
+        bc.got = true;
+        const b = run2.boss;
+        if (b && b.btype === "hive" && b.hp > 0) {
+          b.carapaceCells = Math.min(3, (b.carapaceCells || 0) + 1);
+          burst(run2, bc.x, bc.y, "#5dffc2", 10, 140, 0.35, 3);
+          if (b.carapaceCells >= 3) {
+            b.carapace = false;
+            b.carapaceCells = 0;
+            b.carapaceExposed = 6.5;
+            const bonusDmg = Math.round(b.maxHp * 0.08);
+            b.hp = Math.max(1, b.hp - bonusDmg);
+            b.flash = 0.2;
+            run2.st.damageDealt += bonusDmg;
+            run2.eshots = run2.eshots.filter((sh) => dist2(sh.x, sh.y, run2.px, run2.py) > 220 * 220);
+            run2.parts.push({ x: b.x, y: b.y, vx: 0, vy: 0, life: 0.5, max: 0.5, size: 110, color: "#ffd24c", kind: "ring" });
+            burst(run2, b.x, b.y, "#ffd24c", 22, 220, 0.6, 4);
+            pop(run2, b.x, b.y + 54, "BIO-OVERLOAD! -" + bonusDmg, "#ffd24c", 15);
+            pop(run2, run2.px, run2.py - 42, "CARAPACE SHATTERED!", "#5dffc2", 14);
+            run2.shake = Math.max(run2.shake, 5);
+            sfx("sawtooth", 300, 1200, 0.45, 0.14);
+          } else {
+            pop(run2, run2.px, run2.py - 36, "DISRUPTOR CELL " + b.carapaceCells + "/3", "#5dffc2", 13);
+            sfx("triangle", 700 + b.carapaceCells * 200, 1400, 0.2, 0.08);
+          }
+        }
+      }
+    }
+    run2.bioCells = run2.bioCells.filter((bc) => !bc.got && bc.y < run2.h + 30);
+    if (run2.vexShock) { run2.vexShock.t += dt; if (run2.vexShock.t >= run2.vexShock.max) run2.vexShock = null; }
+    run2.enemies = run2.enemies.filter((e) => e.hp > 0 || e.vexDefeat);
+    for (const p of run2.parts) {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 1 - dt * 2;
+      p.vy *= 1 - dt * 2;
+    }
+    run2.parts = run2.parts.filter((p) => p.life > 0);
+    for (const p of run2.pops) {
+      p.life -= dt;
+      p.y -= 34 * dt;
+    }
+    run2.pops = run2.pops.filter((p) => p.life > 0);
+    for (const b of run2.beams) b.t -= dt;
+    run2.beams = run2.beams.filter((b) => b.t > 0);
+    run2.beamCritT = Math.max(0, (run2.beamCritT || 0) - dt);
+    for (const rb of run2.ricochetBeams || []) rb.t -= dt;
+    run2.ricochetBeams = (run2.ricochetBeams || []).filter((rb) => rb.t > 0);
+    for (const t of toasts) t.t -= dt;
+    toasts = toasts.filter((t) => t.t > 0);
+    for (const a of run2.arcs) a.t -= dt;
+    run2.arcs = run2.arcs.filter((a) => a.t > 0);
+    for (const n of run2.novas) n.t -= dt;
+    run2.novas = run2.novas.filter((n) => n.t > 0);
+    if (run2.dead) return;
+    const hasRealEnemies = run2.enemies.some((e) => (e.hp > 0 || e.vexDefeat) && e.kind !== "turret" && e.kind !== "asteroid");
+    const done = run2.mutator === "boss" ? run2.boss === null : (run2.spawned >= run2.quota && !hasRealEnemies);
+    if (done && !run2.clearPhase) {
+      run2.clearPhase = "vacuum";
+      run2.clearT = 0;
+      run2.drag = null;
+      for (const sh of run2.eshots) { if (run2.parts.length < 80) run2.parts.push({ x: sh.x, y: sh.y, vx: rnd(-40, 40), vy: rnd(-40, 40), life: 0.35, max: 0.35, size: 3, color: "#ffd9a0", kind: "dot" }); }
+      for (const ast of run2.enemies) { if (ast.kind === "asteroid") burst(run2, ast.x, ast.y, "#b9ad9c", 5, 80, 0.35, 2.5); }
+      run2.eshots = [];
+      run2.tele = []; run2.mortars = []; run2.mines = []; run2.grids = []; run2.emissiles = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = [];
+      run2.enemies = [];
+      run2.banner = "WAVE " + run2.wave + " CLEAR";
+      run2.bannerSub = "Collecting salvage...";
+      run2.bannerT = 1.0;
+      sfx("triangle", 520, 1040, 0.35, 0.08);
+    }
+  };
+  const render = (c, run2, w, h, tt, attract) => {
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = "#05040d";
+    c.fillRect(0, 0, w, h);
+    const _bgSpd = run2 ? (run2.clearPhase === "fly" ? 2.6 : 1.0) : 0.65;
+    bgScrollDeep += 14 * 0.016 * _bgSpd;
+    bgScrollMid += 34 * 0.016 * _bgSpd;
+    const _wantBossBg = run2 && (run2.boss || (run2.wave || 0) >= 10) ? 1 : 0;
+    bossBgMix += (_wantBossBg - bossBgMix) * 0.025;
+    // Layer 0: Deep seamless volumetric nebula + smooth boss-arena crossfade
+    const _imDeep = spr("bg_nebula_deep");
+    const _imBoss = spr("bg_nebula_boss");
+    if (_imDeep) {
+      drawTiledBg(c, _imDeep, w, h, bgScrollDeep, 0.58); // v0.17 deeper backdrop
+    } else {
+      c.fillStyle = "rgba(95,38,165,0.12)"; c.beginPath(); c.arc(w * 0.75, h * 0.3, w * 0.55, 0, TAU); c.fill();
+      c.fillStyle = "rgba(35,85,175,0.10)"; c.beginPath(); c.arc(w * 0.2, h * 0.75, w * 0.45, 0, TAU); c.fill();
+    }
+    if (_imBoss && bossBgMix > 0.01) {
+      drawTiledBg(c, _imBoss, w, h, bgScrollDeep * 1.15, bossBgMix * 0.62); // v0.17
+    }
+    if (starsFar.length === 0) initParallaxStars();
+    // Layer 1: Far depth-of-field bokeh stars
+    for (const s of starsFar) {
+      s.y += s.sp * 0.016 * _bgSpd / h;
+      if (s.y > 1.04) { s.y = -0.04; s.x = Math.random(); }
+      const tw = 0.55 + 0.35 * Math.sin(tt * 1.6 + s.ph);
+      c.globalAlpha = tw;
+      c.drawImage(STAR_SPRITES[s.k], s.x * w - s.s * 0.5, s.y * h - s.s * 0.5, s.s, s.s);
+    }
+    c.globalAlpha = 1;
+    // Layer 2: Seamless mid-layer transparent parallax nebula tendrils
+    const _imMid = spr("bg_nebula_mid");
+    if (_imMid) {
+      drawTiledBg(c, _imMid, w, h, bgScrollMid, 0.30); // v0.17
+    }
+    // Layer 3: Mid-field crisp stars
+    for (const s of starsMid) {
+      s.y += s.sp * 0.016 * _bgSpd / h;
+      if (s.y > 1.03) { s.y = -0.03; s.x = Math.random(); }
+      const tw = 0.65 + 0.35 * Math.sin(tt * 3.1 + s.ph);
+      c.globalAlpha = tw;
+      c.drawImage(STAR_SPRITES[s.k], s.x * w - s.s * 0.5, s.y * h - s.s * 0.5, s.s, s.s);
+    }
+    c.globalAlpha = 1;
+    // Layer 4: Sparse foreground speed-dust streaks
+    for (const s of starsFore) {
+      s.y += s.sp * 0.016 * _bgSpd / h;
+      if (s.y > 1.05) { s.y = -0.05; s.x = Math.random(); }
+      c.fillStyle = "rgba(180,225,255," + s.a.toFixed(2) + ")";
+      c.fillRect(s.x * w, s.y * h, 1.3, s.len * (_bgSpd > 1.5 ? 1.8 : 1));
+    }
+    // v0.17: deep-space contrast scrim over all background layers, before gameplay entities
+    c.fillStyle = "rgba(4, 3, 12, 0.34)";
+    c.fillRect(0, 0, w, h);
+    if (!run2) {
+      if (attract === "splash") {
+        // Distant ringed planet + nebula vista (zero gradients, zero shadowBlur)
+        const px = w * 0.72, py = h * 0.27, pr = Math.min(w, h) * 0.22;
+        c.fillStyle = "rgba(60,120,255,0.09)"; c.beginPath(); c.arc(w * 0.25, h * 0.22, w * 0.45, 0, TAU); c.fill();
+        c.fillStyle = "rgba(210,70,180,0.07)"; c.beginPath(); c.arc(w * 0.8, h * 0.65, w * 0.42, 0, TAU); c.fill();
+        // Back half of planetary rings
+        c.save(); c.translate(px, py); c.rotate(-0.34);
+        c.strokeStyle = "rgba(130,195,255,0.28)"; c.lineWidth = 10;
+        c.beginPath(); c.ellipse(0, 0, pr * 1.95, pr * 0.42, 0, Math.PI, TAU); c.stroke();
+        c.strokeStyle = "rgba(255,190,130,0.22)"; c.lineWidth = 4;
+        c.beginPath(); c.ellipse(0, 0, pr * 1.65, pr * 0.34, 0, Math.PI, TAU); c.stroke();
+        c.restore();
+        // Planet body + shadowed crescent
+        c.fillStyle = "#1a285a"; c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fill();
+        c.fillStyle = "#2b4288"; c.beginPath(); c.arc(px - pr * 0.14, py - pr * 0.12, pr * 0.9, 0, TAU); c.fill();
+        c.fillStyle = "#0a102e"; c.beginPath(); c.arc(px + pr * 0.32, py + pr * 0.22, pr * 0.96, 0, TAU); c.fill();
+        c.strokeStyle = "rgba(120,210,255,0.45)"; c.lineWidth = 2;
+        c.beginPath(); c.arc(px, py, pr, Math.PI * 0.85, Math.PI * 1.75); c.stroke();
+        // Front half of planetary rings
+        c.save(); c.translate(px, py); c.rotate(-0.34);
+        c.strokeStyle = "rgba(145,210,255,0.42)"; c.lineWidth = 10;
+        c.beginPath(); c.ellipse(0, 0, pr * 1.95, pr * 0.42, 0, 0, Math.PI); c.stroke();
+        c.strokeStyle = "rgba(255,205,150,0.34)"; c.lineWidth = 4;
+        c.beginPath(); c.ellipse(0, 0, pr * 1.65, pr * 0.34, 0, 0, Math.PI); c.stroke();
+        c.restore();
+        // Hero ship hovering gently
+        drawShip(c, save.ship || "viper", w * 0.5, h * 0.54 + Math.sin(tt * 1.6) * 10, 2.0, tt, true);
+      } else if (attract) {
+        const ids = ["viper", "bastion", "swarm"];
+        ids.forEach((id, i) => drawShip(c, id, w * (0.22 + i * 0.28), h * 0.2 + Math.sin(tt * 1.3 + i) * 8, 1.4, tt, true));
+      }
+      return;
+    }
+    c.save();
+    if (run2.shake > 0) c.translate(rnd(-run2.shake, run2.shake), rnd(-run2.shake, run2.shake));
     // ── LAYER 2: Gravity Wells & Area Fields (bottom combat layer) ──
     for (const gp of run2.gravPods || []) {
       const active = gp.travel <= 0;
