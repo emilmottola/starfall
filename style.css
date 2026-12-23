@@ -482,3 +482,19 @@ body.game-page.run-active .game-head { display: none !important; }
 body.game-page.run-active #stage { height: 100%; }
 
 body.game-page.run-active #site-rail { display: none !important; }
+
+/* v0.22 Threat Protocol & Star Cores */
+.corebig { font-size: 16px; font-weight: 700; color: #e879f9; white-space: nowrap; }
+.corecard { border-color: #9333ea; background: #221030; }
+.corecard .statv { color: #e879f9; }
+.threatwrap { margin-top: 10px; border-color: #6b21a8; background: #161126; }
+.threat-title { font-size: 13.5px; font-weight: 700; color: #f0abfc; }
+.threat-bonus { font-size: 11.5px; font-weight: 600; color: #9ca3af; }
+.threat-bonus.on { color: #e879f9; }
+.threat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
+.threat-mod { text-align: left; cursor: pointer; padding: 8px 9px; border-radius: 10px; border: 1px solid #3b2d54; background: #120d1f; color: #d8dee9; font-family: inherit; touch-action: manipulation; }
+.threat-mod.on { border-color: #d946ef; background: #2c1242; color: #fdf4ff; }
+.tm-name { font-size: 12px; font-weight: 700; }
+.tm-pct { font-size: 11px; font-weight: 700; color: #5dffc2; }
+.tm-desc { font-size: 10.5px; color: #a5b4cf; margin-top: 3px; line-height: 1.28; }
+.threat-mod.on .tm-desc { color: #e9d5ff; }
