@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.17';
+const VERSION = 'v0.18';
 const SECTOR_WAVES = 4;
 const BEAM_AST_TICK = 0.1; // v0.13: Ion Laser asteroid hit tick (was 0.28s)
 let selectedTechId = 'core';
@@ -346,62 +346,62 @@ function metricContractsDone(s, m) {
 }
 const ACHIEVEMENTS = [
   // v0.14 core milestones (IDs preserved)
-  { id: "first_boss",   cat: "milestone", name: "First Blood",        desc: "Defeat Boss 1",                         scrap: 100, keys: 1, prog: (s) => [s.stats.bossesDefeated || 0, 1], check: (s) => (s.stats.bossesDefeated || 0) >= 1 },
-  { id: "rock_breaker", cat: "milestone", name: "Rock Breaker",       desc: "Destroy 50 asteroids lifetime",         scrap: 90,  keys: 1, prog: (s) => [s.stats.asteroidsDestroyed || 0, 50], check: (s) => (s.stats.asteroidsDestroyed || 0) >= 50 },
-  { id: "rival_hunter", cat: "milestone", name: "Rival Hunter",       desc: "Defeat Vex in a 1v1 duel",              scrap: 120, keys: 2, prog: (s) => [s.stats.rivalDefeats || 0, 1], check: (s) => (s.stats.rivalDefeats || 0) >= 1 },
-  { id: "untouchable",  cat: "milestone", name: "Untouchable",        desc: "Clear a wave without taking damage",    scrap: 80,  keys: 1, prog: (s) => [s.stats.noHitWaves || 0, 1], check: (s) => (s.stats.noHitWaves || 0) >= 1 },
-  { id: "combo_pilot",  cat: "milestone", name: "Combo Pilot",        desc: "Activate any Dual-Aux Weapon Combo",    scrap: 100, keys: 1, prog: (s) => [s.stats.combosActivated || 0, 1], check: (s) => (s.stats.combosActivated || 0) >= 1 },
-  { id: "sector2",      cat: "milestone", name: "Sector 2 Veteran",   desc: "Reach Wave 5",                          scrap: 110, keys: 1, prog: (s) => [s.bestWave || 0, 5], check: (s) => (s.bestWave || 0) >= 5 },
-  { id: "sector3",      cat: "milestone", name: "Sector 3 Ace",       desc: "Reach Wave 9",                          scrap: 180, keys: 2, prog: (s) => [s.bestWave || 0, 9], check: (s) => (s.bestWave || 0) >= 9 },
-  { id: "sector4",      cat: "milestone", name: "Deep Space Legend",  desc: "Reach Wave 13",                         scrap: 280, keys: 3, prog: (s) => [s.bestWave || 0, 13], check: (s) => (s.bestWave || 0) >= 13 },
-  { id: "sig_apex",     cat: "milestone", name: "Signature Apex",     desc: "Upgrade any Ship Signature to Lv.5",    scrap: 140, keys: 2, prog: (s, r) => [(r ? (r.sigLv || 1) : 1), 5], check: (s, r) => !!(r && (r.sigLv || 1) >= 5) },
-  { id: "full_armory",  cat: "milestone", name: "Full Armory",        desc: "Unlock 3 or more ships",                scrap: 160, keys: 2, prog: (s) => [SHIP_IDS.filter((id) => s.unlocks && s.unlocks[id]).length, 3], check: (s) => SHIP_IDS.filter((id) => s.unlocks && s.unlocks[id]).length >= 3 },
-  { id: "high_roller",  cat: "milestone", name: "High Roller",        desc: "Score 15,000+ in a single run",         scrap: 150, keys: 2, prog: (s, r) => [Math.max(s.bestScore || 0, r ? Math.floor(r.score) : 0), 15000], check: (s, r) => Math.max(s.bestScore || 0, r ? r.score : 0) >= 15000 },
-  { id: "vex_nemesis",  cat: "longterm",  name: "Vex's Nemesis I",    desc: "Defeat Vex 3 times lifetime",           scrap: 220, keys: 3, prog: (s) => [s.stats.rivalDefeats || 0, 3], check: (s) => (s.stats.rivalDefeats || 0) >= 3 },
+  { id: "first_boss",   cat: "milestone", name: "First Blood",        desc: "Defeat Boss 1",                         scrap: 60, keys: 1, prog: (s) => [s.stats.bossesDefeated || 0, 1], check: (s) => (s.stats.bossesDefeated || 0) >= 1 },
+  { id: "rock_breaker", cat: "milestone", name: "Rock Breaker",       desc: "Destroy 50 asteroids lifetime",         scrap: 40,  keys: 0, prog: (s) => [s.stats.asteroidsDestroyed || 0, 50], check: (s) => (s.stats.asteroidsDestroyed || 0) >= 50 },
+  { id: "rival_hunter", cat: "milestone", name: "Rival Hunter",       desc: "Defeat Vex in a 1v1 duel",              scrap: 55, keys: 0, prog: (s) => [s.stats.rivalDefeats || 0, 1], check: (s) => (s.stats.rivalDefeats || 0) >= 1 },
+  { id: "untouchable",  cat: "milestone", name: "Untouchable",        desc: "Clear a wave without taking damage",    scrap: 30,  keys: 0, prog: (s) => [s.stats.noHitWaves || 0, 1], check: (s) => (s.stats.noHitWaves || 0) >= 1 },
+  { id: "combo_pilot",  cat: "milestone", name: "Combo Pilot",        desc: "Activate any Dual-Aux Weapon Combo",    scrap: 40, keys: 0, prog: (s) => [s.stats.combosActivated || 0, 1], check: (s) => (s.stats.combosActivated || 0) >= 1 },
+  { id: "sector2",      cat: "milestone", name: "Sector 2 Veteran",   desc: "Reach Wave 5",                          scrap: 50, keys: 0, prog: (s) => [s.bestWave || 0, 5], check: (s) => (s.bestWave || 0) >= 5 },
+  { id: "sector3",      cat: "milestone", name: "Sector 3 Ace",       desc: "Reach Wave 9",                          scrap: 140, keys: 1, prog: (s) => [s.bestWave || 0, 9], check: (s) => (s.bestWave || 0) >= 9 },
+  { id: "sector4",      cat: "milestone", name: "Deep Space Legend",  desc: "Reach Wave 13",                         scrap: 300, keys: 2, prog: (s) => [s.bestWave || 0, 13], check: (s) => (s.bestWave || 0) >= 13 },
+  { id: "sig_apex",     cat: "milestone", name: "Signature Apex",     desc: "Upgrade any Ship Signature to Lv.5",    scrap: 110, keys: 1, prog: (s, r) => [(r ? (r.sigLv || 1) : 1), 5], check: (s, r) => !!(r && (r.sigLv || 1) >= 5) },
+  { id: "full_armory",  cat: "milestone", name: "Full Armory",        desc: "Unlock 3 or more ships",                scrap: 150, keys: 1, prog: (s) => [SHIP_IDS.filter((id) => s.unlocks && s.unlocks[id]).length, 3], check: (s) => SHIP_IDS.filter((id) => s.unlocks && s.unlocks[id]).length >= 3 },
+  { id: "high_roller",  cat: "milestone", name: "High Roller",        desc: "Score 15,000+ in a single run",         scrap: 120, keys: 1, prog: (s, r) => [Math.max(s.bestScore || 0, r ? Math.floor(r.score) : 0), 15000], check: (s, r) => Math.max(s.bestScore || 0, r ? r.score : 0) >= 15000 },
+  { id: "vex_nemesis",  cat: "longterm",  name: "Vex's Nemesis I",    desc: "Defeat Vex 3 times lifetime",           scrap: 100, keys: 1, prog: (s) => [s.stats.rivalDefeats || 0, 3], check: (s) => (s.stats.rivalDefeats || 0) >= 3 },
   // v0.15 Deep Long-Term Ladders
-  { id: "vex_10",       cat: "longterm",  name: "Vex's Nemesis II",   desc: "Defeat Vex 10 times lifetime",          scrap: 380, keys: 4, prog: (s) => [s.stats.rivalDefeats || 0, 10], check: (s) => (s.stats.rivalDefeats || 0) >= 10 },
-  { id: "vex_25",       cat: "longterm",  name: "Vex's Nemesis III",  desc: "Defeat Vex 25 times lifetime",          scrap: 750, keys: 6, prog: (s) => [s.stats.rivalDefeats || 0, 25], check: (s) => (s.stats.rivalDefeats || 0) >= 25 },
-  { id: "vex_50",       cat: "longterm",  name: "Crimson Sovereign",  desc: "Defeat Vex 50 times lifetime",          scrap: 1500, keys: 10, prog: (s) => [s.stats.rivalDefeats || 0, 50], check: (s) => (s.stats.rivalDefeats || 0) >= 50 },
-  { id: "boss_5",       cat: "longterm",  name: "Boss Slayer I",      desc: "Defeat 5 bosses lifetime",              scrap: 240, keys: 3, prog: (s) => [s.stats.bossesDefeated || 0, 5], check: (s) => (s.stats.bossesDefeated || 0) >= 5 },
-  { id: "boss_15",      cat: "longterm",  name: "Boss Slayer II",     desc: "Defeat 15 bosses lifetime",             scrap: 550, keys: 5, prog: (s) => [s.stats.bossesDefeated || 0, 15], check: (s) => (s.stats.bossesDefeated || 0) >= 15 },
-  { id: "boss_35",      cat: "longterm",  name: "Dreadnought Bane",   desc: "Defeat 35 bosses lifetime",             scrap: 1200, keys: 8, prog: (s) => [s.stats.bossesDefeated || 0, 35], check: (s) => (s.stats.bossesDefeated || 0) >= 35 },
-  { id: "ast_100",      cat: "longterm",  name: "Asteroid Crusher I", desc: "Destroy 100 asteroids lifetime",        scrap: 160, keys: 2, prog: (s) => [s.stats.asteroidsDestroyed || 0, 100], check: (s) => (s.stats.asteroidsDestroyed || 0) >= 100 },
-  { id: "ast_350",      cat: "longterm",  name: "Asteroid Crusher II",desc: "Destroy 350 asteroids lifetime",        scrap: 360, keys: 3, prog: (s) => [s.stats.asteroidsDestroyed || 0, 350], check: (s) => (s.stats.asteroidsDestroyed || 0) >= 350 },
-  { id: "ast_1000",     cat: "longterm",  name: "Belt Annihilator",   desc: "Destroy 1,000 asteroids lifetime",      scrap: 850, keys: 6, prog: (s) => [s.stats.asteroidsDestroyed || 0, 1000], check: (s) => (s.stats.asteroidsDestroyed || 0) >= 1000 },
-  { id: "kills_500",    cat: "longterm",  name: "Ace Pilot I",        desc: "Destroy 500 enemies lifetime",          scrap: 180, keys: 2, prog: (s) => [s.stats.enemiesKilled || 0, 500], check: (s) => (s.stats.enemiesKilled || 0) >= 500 },
-  { id: "kills_2000",   cat: "longterm",  name: "Ace Pilot II",       desc: "Destroy 2,000 enemies lifetime",        scrap: 450, keys: 4, prog: (s) => [s.stats.enemiesKilled || 0, 2000], check: (s) => (s.stats.enemiesKilled || 0) >= 2000 },
-  { id: "kills_5000",   cat: "longterm",  name: "Starfall Reaper",    desc: "Destroy 5,000 enemies lifetime",        scrap: 1100, keys: 7, prog: (s) => [s.stats.enemiesKilled || 0, 5000], check: (s) => (s.stats.enemiesKilled || 0) >= 5000 },
-  { id: "hero_10",      cat: "longterm",  name: "Hero Slayer I",      desc: "Defeat 10 Hero/Champion enemies",       scrap: 200, keys: 2, prog: (s) => [s.stats.heroKills || 0, 10], check: (s) => (s.stats.heroKills || 0) >= 10 },
-  { id: "hero_35",      cat: "longterm",  name: "Hero Slayer II",     desc: "Defeat 35 Hero/Champion enemies",       scrap: 480, keys: 4, prog: (s) => [s.stats.heroKills || 0, 35], check: (s) => (s.stats.heroKills || 0) >= 35 },
-  { id: "hero_100",     cat: "longterm",  name: "Champion Executioner",desc: "Defeat 100 Hero/Champion enemies",     scrap: 1050, keys: 7, prog: (s) => [s.stats.heroKills || 0, 100], check: (s) => (s.stats.heroKills || 0) >= 100 },
+  { id: "vex_10",       cat: "longterm",  name: "Vex's Nemesis II",   desc: "Defeat Vex 10 times lifetime",          scrap: 180, keys: 1, prog: (s) => [s.stats.rivalDefeats || 0, 10], check: (s) => (s.stats.rivalDefeats || 0) >= 10 },
+  { id: "vex_25",       cat: "longterm",  name: "Vex's Nemesis III",  desc: "Defeat Vex 25 times lifetime",          scrap: 450, keys: 2, prog: (s) => [s.stats.rivalDefeats || 0, 25], check: (s) => (s.stats.rivalDefeats || 0) >= 25 },
+  { id: "vex_50",       cat: "longterm",  name: "Crimson Sovereign",  desc: "Defeat Vex 50 times lifetime",          scrap: 700, keys: 3, prog: (s) => [s.stats.rivalDefeats || 0, 50], check: (s) => (s.stats.rivalDefeats || 0) >= 50 },
+  { id: "boss_5",       cat: "longterm",  name: "Boss Slayer I",      desc: "Defeat 5 bosses lifetime",              scrap: 150, keys: 1, prog: (s) => [s.stats.bossesDefeated || 0, 5], check: (s) => (s.stats.bossesDefeated || 0) >= 5 },
+  { id: "boss_15",      cat: "longterm",  name: "Boss Slayer II",     desc: "Defeat 15 bosses lifetime",             scrap: 400, keys: 2, prog: (s) => [s.stats.bossesDefeated || 0, 15], check: (s) => (s.stats.bossesDefeated || 0) >= 15 },
+  { id: "boss_35",      cat: "longterm",  name: "Dreadnought Bane",   desc: "Defeat 35 bosses lifetime",             scrap: 650, keys: 3, prog: (s) => [s.stats.bossesDefeated || 0, 35], check: (s) => (s.stats.bossesDefeated || 0) >= 35 },
+  { id: "ast_100",      cat: "longterm",  name: "Asteroid Crusher I", desc: "Destroy 100 asteroids lifetime",        scrap: 80, keys: 1, prog: (s) => [s.stats.asteroidsDestroyed || 0, 100], check: (s) => (s.stats.asteroidsDestroyed || 0) >= 100 },
+  { id: "ast_350",      cat: "longterm",  name: "Asteroid Crusher II",desc: "Destroy 350 asteroids lifetime",        scrap: 160, keys: 1, prog: (s) => [s.stats.asteroidsDestroyed || 0, 350], check: (s) => (s.stats.asteroidsDestroyed || 0) >= 350 },
+  { id: "ast_1000",     cat: "longterm",  name: "Belt Annihilator",   desc: "Destroy 1,000 asteroids lifetime",      scrap: 500, keys: 3, prog: (s) => [s.stats.asteroidsDestroyed || 0, 1000], check: (s) => (s.stats.asteroidsDestroyed || 0) >= 1000 },
+  { id: "kills_500",    cat: "longterm",  name: "Ace Pilot I",        desc: "Destroy 500 enemies lifetime",          scrap: 110, keys: 1, prog: (s) => [s.stats.enemiesKilled || 0, 500], check: (s) => (s.stats.enemiesKilled || 0) >= 500 },
+  { id: "kills_2000",   cat: "longterm",  name: "Ace Pilot II",       desc: "Destroy 2,000 enemies lifetime",        scrap: 350, keys: 2, prog: (s) => [s.stats.enemiesKilled || 0, 2000], check: (s) => (s.stats.enemiesKilled || 0) >= 2000 },
+  { id: "kills_5000",   cat: "longterm",  name: "Starfall Reaper",    desc: "Destroy 5,000 enemies lifetime",        scrap: 650, keys: 3, prog: (s) => [s.stats.enemiesKilled || 0, 5000], check: (s) => (s.stats.enemiesKilled || 0) >= 5000 },
+  { id: "hero_10",      cat: "longterm",  name: "Hero Slayer I",      desc: "Defeat 10 Hero/Champion enemies",       scrap: 120, keys: 1, prog: (s) => [s.stats.heroKills || 0, 10], check: (s) => (s.stats.heroKills || 0) >= 10 },
+  { id: "hero_35",      cat: "longterm",  name: "Hero Slayer II",     desc: "Defeat 35 Hero/Champion enemies",       scrap: 380, keys: 2, prog: (s) => [s.stats.heroKills || 0, 35], check: (s) => (s.stats.heroKills || 0) >= 35 },
+  { id: "hero_100",     cat: "longterm",  name: "Champion Executioner",desc: "Defeat 100 Hero/Champion enemies",     scrap: 650, keys: 3, prog: (s) => [s.stats.heroKills || 0, 100], check: (s) => (s.stats.heroKills || 0) >= 100 },
   // v0.15 Contract Mastery Achievements
-  { id: "con_total_5",  cat: "contract",  name: "Contractor I",       desc: "Complete 5 active contracts",           scrap: 160, keys: 2, prog: (s) => [totalContractsDone(s), 5], check: (s) => totalContractsDone(s) >= 5 },
-  { id: "con_total_15", cat: "contract",  name: "Contractor II",      desc: "Complete 15 active contracts",          scrap: 380, keys: 4, prog: (s) => [totalContractsDone(s), 15], check: (s) => totalContractsDone(s) >= 15 },
-  { id: "con_total_40", cat: "contract",  name: "Mercenary Legend",   desc: "Complete 40 active contracts",          scrap: 900, keys: 7, prog: (s) => [totalContractsDone(s), 40], check: (s) => totalContractsDone(s) >= 40 },
-  { id: "con_ast_3",    cat: "contract",  name: "Miner's Guild I",    desc: "Complete 3 Asteroid contracts",         scrap: 140, keys: 1, prog: (s) => [metricContractsDone(s, "asteroids"), 3], check: (s) => metricContractsDone(s, "asteroids") >= 3 },
-  { id: "con_ast_8",    cat: "contract",  name: "Miner's Guild II",   desc: "Complete 8 Asteroid contracts",         scrap: 320, keys: 3, prog: (s) => [metricContractsDone(s, "asteroids"), 8], check: (s) => metricContractsDone(s, "asteroids") >= 8 },
-  { id: "con_aux_3",    cat: "contract",  name: "Ordnance Master I",  desc: "Complete 3 Aux Kill contracts",         scrap: 150, keys: 1, prog: (s) => [metricContractsDone(s, "auxKills"), 3], check: (s) => metricContractsDone(s, "auxKills") >= 3 },
-  { id: "con_aux_8",    cat: "contract",  name: "Ordnance Master II", desc: "Complete 8 Aux Kill contracts",         scrap: 340, keys: 3, prog: (s) => [metricContractsDone(s, "auxKills"), 8], check: (s) => metricContractsDone(s, "auxKills") >= 8 },
-  { id: "con_crit_3",   cat: "contract",  name: "Precision Ops I",    desc: "Complete 3 Critical Hit contracts",     scrap: 150, keys: 1, prog: (s) => [metricContractsDone(s, "crits"), 3], check: (s) => metricContractsDone(s, "crits") >= 3 },
-  { id: "con_crit_8",   cat: "contract",  name: "Precision Ops II",   desc: "Complete 8 Critical Hit contracts",     scrap: 340, keys: 3, prog: (s) => [metricContractsDone(s, "crits"), 8], check: (s) => metricContractsDone(s, "crits") >= 8 },
-  { id: "con_nohit_3",  cat: "contract",  name: "Ghost Flight",       desc: "Complete 3 No-Hit Wave contracts",      scrap: 240, keys: 3, prog: (s) => [metricContractsDone(s, "noHitWave"), 3], check: (s) => metricContractsDone(s, "noHitWave") >= 3 },
-  { id: "con_wave_3",   cat: "contract",  name: "Sector Runner I",    desc: "Complete 3 Wave Clear contracts",       scrap: 140, keys: 1, prog: (s) => [metricContractsDone(s, "waves"), 3], check: (s) => metricContractsDone(s, "waves") >= 3 },
-  { id: "con_wave_8",   cat: "contract",  name: "Sector Runner II",   desc: "Complete 8 Wave Clear contracts",       scrap: 320, keys: 3, prog: (s) => [metricContractsDone(s, "waves"), 8], check: (s) => metricContractsDone(s, "waves") >= 8 },
-  { id: "con_boss_3",   cat: "contract",  name: "Bounty Hunter I",    desc: "Complete 3 Boss/Vex/Mini contracts",    scrap: 200, keys: 2, prog: (s) => [metricContractsDone(s, "bossLike"), 3], check: (s) => metricContractsDone(s, "bossLike") >= 3 },
-  { id: "con_boss_8",   cat: "contract",  name: "Bounty Hunter II",   desc: "Complete 8 Boss/Vex/Mini contracts",    scrap: 480, keys: 4, prog: (s) => [metricContractsDone(s, "bossLike"), 8], check: (s) => metricContractsDone(s, "bossLike") >= 8 },
-  { id: "con_kill_3",   cat: "contract",  name: "Fleet Sweeper I",    desc: "Complete 3 Enemy Kill contracts",       scrap: 145, keys: 1, prog: (s) => [metricContractsDone(s, "kills"), 3], check: (s) => metricContractsDone(s, "kills") >= 3 },
-  { id: "con_kill_8",   cat: "contract",  name: "Fleet Sweeper II",   desc: "Complete 8 Enemy Kill contracts",       scrap: 330, keys: 3, prog: (s) => [metricContractsDone(s, "kills"), 8], check: (s) => metricContractsDone(s, "kills") >= 8 },
-  { id: "con_pup_3",    cat: "contract",  name: "Supply Runner",      desc: "Complete 3 Power-Up contracts",         scrap: 140, keys: 1, prog: (s) => [metricContractsDone(s, "pups"), 3], check: (s) => metricContractsDone(s, "pups") >= 3 }
+  { id: "con_total_5",  cat: "contract",  name: "Contractor I",       desc: "Complete 5 active contracts",           scrap: 100, keys: 1, prog: (s) => [totalContractsDone(s), 5], check: (s) => totalContractsDone(s) >= 5 },
+  { id: "con_total_15", cat: "contract",  name: "Contractor II",      desc: "Complete 15 active contracts",          scrap: 350, keys: 2, prog: (s) => [totalContractsDone(s), 15], check: (s) => totalContractsDone(s) >= 15 },
+  { id: "con_total_40", cat: "contract",  name: "Mercenary Legend",   desc: "Complete 40 active contracts",          scrap: 650, keys: 3, prog: (s) => [totalContractsDone(s), 40], check: (s) => totalContractsDone(s) >= 40 },
+  { id: "con_ast_3",    cat: "contract",  name: "Miner's Guild I",    desc: "Complete 3 Asteroid contracts",         scrap: 80, keys: 1, prog: (s) => [metricContractsDone(s, "asteroids"), 3], check: (s) => metricContractsDone(s, "asteroids") >= 3 },
+  { id: "con_ast_8",    cat: "contract",  name: "Miner's Guild II",   desc: "Complete 8 Asteroid contracts",         scrap: 280, keys: 2, prog: (s) => [metricContractsDone(s, "asteroids"), 8], check: (s) => metricContractsDone(s, "asteroids") >= 8 },
+  { id: "con_aux_3",    cat: "contract",  name: "Ordnance Master I",  desc: "Complete 3 Aux Kill contracts",         scrap: 85, keys: 1, prog: (s) => [metricContractsDone(s, "auxKills"), 3], check: (s) => metricContractsDone(s, "auxKills") >= 3 },
+  { id: "con_aux_8",    cat: "contract",  name: "Ordnance Master II", desc: "Complete 8 Aux Kill contracts",         scrap: 290, keys: 2, prog: (s) => [metricContractsDone(s, "auxKills"), 8], check: (s) => metricContractsDone(s, "auxKills") >= 8 },
+  { id: "con_crit_3",   cat: "contract",  name: "Precision Ops I",    desc: "Complete 3 Critical Hit contracts",     scrap: 85, keys: 1, prog: (s) => [metricContractsDone(s, "crits"), 3], check: (s) => metricContractsDone(s, "crits") >= 3 },
+  { id: "con_crit_8",   cat: "contract",  name: "Precision Ops II",   desc: "Complete 8 Critical Hit contracts",     scrap: 290, keys: 2, prog: (s) => [metricContractsDone(s, "crits"), 8], check: (s) => metricContractsDone(s, "crits") >= 8 },
+  { id: "con_nohit_3",  cat: "contract",  name: "Ghost Flight",       desc: "Complete 3 No-Hit Wave contracts",      scrap: 130, keys: 1, prog: (s) => [metricContractsDone(s, "noHitWave"), 3], check: (s) => metricContractsDone(s, "noHitWave") >= 3 },
+  { id: "con_wave_3",   cat: "contract",  name: "Sector Runner I",    desc: "Complete 3 Wave Clear contracts",       scrap: 80, keys: 1, prog: (s) => [metricContractsDone(s, "waves"), 3], check: (s) => metricContractsDone(s, "waves") >= 3 },
+  { id: "con_wave_8",   cat: "contract",  name: "Sector Runner II",   desc: "Complete 8 Wave Clear contracts",       scrap: 280, keys: 2, prog: (s) => [metricContractsDone(s, "waves"), 8], check: (s) => metricContractsDone(s, "waves") >= 8 },
+  { id: "con_boss_3",   cat: "contract",  name: "Bounty Hunter I",    desc: "Complete 3 Boss/Vex/Mini contracts",    scrap: 110, keys: 1, prog: (s) => [metricContractsDone(s, "bossLike"), 3], check: (s) => metricContractsDone(s, "bossLike") >= 3 },
+  { id: "con_boss_8",   cat: "contract",  name: "Bounty Hunter II",   desc: "Complete 8 Boss/Vex/Mini contracts",    scrap: 400, keys: 2, prog: (s) => [metricContractsDone(s, "bossLike"), 8], check: (s) => metricContractsDone(s, "bossLike") >= 8 },
+  { id: "con_kill_3",   cat: "contract",  name: "Fleet Sweeper I",    desc: "Complete 3 Enemy Kill contracts",       scrap: 80, keys: 1, prog: (s) => [metricContractsDone(s, "kills"), 3], check: (s) => metricContractsDone(s, "kills") >= 3 },
+  { id: "con_kill_8",   cat: "contract",  name: "Fleet Sweeper II",   desc: "Complete 8 Enemy Kill contracts",       scrap: 285, keys: 2, prog: (s) => [metricContractsDone(s, "kills"), 8], check: (s) => metricContractsDone(s, "kills") >= 8 },
+  { id: "con_pup_3",    cat: "contract",  name: "Supply Runner",      desc: "Complete 3 Power-Up contracts",         scrap: 75, keys: 1, prog: (s) => [metricContractsDone(s, "pups"), 3], check: (s) => metricContractsDone(s, "pups") >= 3 }
 ];
 const CONTRACT_POOL = [
-  { id: "ast_18",  title: "Destroy 18 asteroids",              metric: "asteroids", target: 18, scrap: 90,  keys: 1 },
-  { id: "aux_30",  title: "Score 30 Aux weapon kills",         metric: "auxKills",  target: 30, scrap: 110, keys: 1 },
-  { id: "crit_45", title: "Land 45 critical hits",             metric: "crits",     target: 45, scrap: 100, keys: 1 },
-  { id: "nohit_2", title: "Clear 2 waves without hull damage", metric: "noHitWave", target: 2,  scrap: 120, keys: 2 },
-  { id: "wave_4",  title: "Clear 4 waves",                     metric: "waves",     target: 4,  scrap: 95,  keys: 1 },
-  { id: "boss_1",  title: "Defeat a Miniboss, Vex, or Boss",   metric: "bossLike",  target: 1,  scrap: 140, keys: 2 },
-  { id: "kill_80", title: "Destroy 80 enemies",                metric: "kills",     target: 80, scrap: 105, keys: 1 },
-  { id: "pup_6",   title: "Collect 6 combat power-ups",        metric: "pups",      target: 6,  scrap: 85,  keys: 1 }
+  { id: "ast_18",  title: "Destroy 18 asteroids",              metric: "asteroids", target: 18, scrap: 35,  keys: 0 },
+  { id: "aux_30",  title: "Score 30 Aux weapon kills",         metric: "auxKills",  target: 30, scrap: 60, keys: 1 },
+  { id: "crit_45", title: "Land 45 critical hits",             metric: "crits",     target: 45, scrap: 55, keys: 0 },
+  { id: "nohit_2", title: "Clear 2 waves without hull damage", metric: "noHitWave", target: 2,  scrap: 80, keys: 1 },
+  { id: "wave_4",  title: "Clear 4 waves",                     metric: "waves",     target: 4,  scrap: 40,  keys: 0 },
+  { id: "boss_1",  title: "Defeat a Miniboss, Vex, or Boss",   metric: "bossLike",  target: 1,  scrap: 75, keys: 1 },
+  { id: "kill_80", title: "Destroy 80 enemies",                metric: "kills",     target: 80, scrap: 55, keys: 0 },
+  { id: "pup_6",   title: "Collect 6 combat power-ups",        metric: "pups",      target: 6,  scrap: 30,  keys: 0 }
 ];
 const FEATURED_BONUSES = [
   { id: "bounty_viper",  title: "Bounty Hull: Fly Viper Mk.IV for +25% Scrap", short: "+25% Scrap on Viper" },
@@ -503,13 +503,13 @@ const TECH = [
   { id: "scrap3", tier: 3, group: "Economy", name: "Scrap Yield III", max: 1, costs: [580], keyCosts: [1], req: { scrap2: 1 }, desc: "+10% scrap from all sources" },
   { id: "salvage", tier: 4, group: "Economy", name: "Boss & Rival Salvage", max: 2, costs: [1100, 1950], keyCosts: [1, 2], req: { scrap2: 1 }, desc: "+25 bonus scrap per boss/miniboss & chance for extra Data Key (per rank)" },
   // v0.15 Accomplishment-Gated Weapon Mastery & Behavioral Nodes
-  { id: "prim_cap4", tier: 2, group: "Mastery", name: "Overclocked Barrels · Primary Lv.4", max: 1, costs: [220], keyCosts: [1], req: { fire: 1 },
+  { id: "prim_cap4", tier: 3, group: "Mastery", name: "Overclocked Barrels · Primary Lv.4", max: 1, costs: [220], keyCosts: [1], req: { fire3: 1 },
     gate: { label: "Beat Boss 1 (or Wave 5) & complete 3 Contracts", check: (s) => ((s.stats.bossesDefeated || 0) >= 1 || (s.bestWave || 0) >= 5) && totalContractsDone(s) >= 3, prog: (s) => (((s.stats.bossesDefeated || 0) >= 1 || (s.bestWave || 0) >= 5) ? "Boss1 ✓" : "Boss1 ○") + " · Contracts " + Math.min(3, totalContractsDone(s)) + "/3" },
     desc: "Unlocks Primary Weapon Lv.4 upgrades in Draft (default cap is Lv.3)" },
-  { id: "prim_cap5", tier: 3, group: "Mastery", name: "Apex Munitions · Primary Lv.5", max: 1, costs: [650], keyCosts: [2], req: { prim_cap4: 1 },
+  { id: "prim_cap5", tier: 4, group: "Mastery", name: "Apex Munitions · Primary Lv.5", max: 1, costs: [650], keyCosts: [2], req: { prim_cap4: 1 },
     gate: { label: "Reach Wave 12 or complete 8 Contracts", check: (s) => (s.bestWave || 0) >= 12 || totalContractsDone(s) >= 8, prog: (s) => "Best Wave " + Math.min(12, s.bestWave || 0) + "/12 · Contracts " + Math.min(8, totalContractsDone(s)) + "/8" },
     desc: "Unlocks Primary Weapon Lv.5 Apex upgrades in Draft" },
-  { id: "aux_cap45", tier: 2, group: "Mastery", name: "Dual-Aux Overdrive · Aux Lv.4–5", max: 1, costs: [380], keyCosts: [2], req: { fire: 1 },
+  { id: "aux_cap45", tier: 3, group: "Mastery", name: "Dual-Aux Overdrive · Aux Lv.4–5", max: 1, costs: [380], keyCosts: [2], req: { dronesyn: 1 },
     gate: { label: "Activate 2 Dual-Aux Combos or complete 5 Contracts", check: (s) => (s.stats.combosActivated || 0) >= 2 || totalContractsDone(s) >= 5, prog: (s) => "Combos " + Math.min(2, s.stats.combosActivated || 0) + "/2 · Contracts " + Math.min(5, totalContractsDone(s)) + "/5" },
     desc: "Unlocks Aux Weapon Lv.4–5 upgrades in Draft (default cap is Lv.3)" },
   { id: "free_reroll", tier: 2, group: "Systems", name: "Tactical Reroll Chip", max: 2, costs: [180, 460], keyCosts: [1, 1], req: { magnet: 1 },
@@ -557,9 +557,9 @@ const TREE_POS = {
   keyfind:    { x: 575, y: 705, icon: "⚿", short: "Key Finder", col: "#ffd24c" },
   scrap3:     { x: 360, y: 800, icon: "◆", short: "Scrap III", col: "#ffd24c" },
   salvage:    { x: 520, y: 810, icon: "⚷", short: "Salvage", col: "#ffd24c" },
-  prim_cap4:  { x: 235, y: 270, icon: "▲", short: "Primary Lv4", col: "#ffd24c" },
-  prim_cap5:  { x: 165, y: 170, icon: "★", short: "Primary Lv5", col: "#ffd24c" },
-  aux_cap45:  { x: 315, y: 135, icon: "❖", short: "Aux Lv4-5", col: "#5dffc2" },
+  prim_cap4:  { x: 800, y: 130, icon: "▲", short: "Primary Lv4", col: "#ffd24c" },
+  prim_cap5:  { x: 830, y: 50, icon: "★", short: "Primary Lv5", col: "#ffd24c" },
+  aux_cap45:  { x: 925, y: 520, icon: "❖", short: "Aux Lv4-5", col: "#5dffc2" },
   free_reroll:{ x: 670, y: 715, icon: "↺", short: "Sector Reroll", col: "#a882ff" },
   contract_tele:{ x: 645, y: 805, icon: "▤", short: "Contracts+", col: "#ffd24c" },
   hero_bounty:{ x: 420, y: 890, icon: "♛", short: "Hero Bounty", col: "#ffd24c" }
@@ -1275,6 +1275,7 @@ function drawShip(c, id, x, y, sc, tt, thrust, bank) {
   c.restore();
 }
 function drawEnemy(c, e, tt) {
+  if (e.hardpoint && !e.active && !e.wreck) return; // v0.18: undeployed Boss 1 wingtip pods are invisible
   c.save();
   c.translate(e.x, e.y);
   c.lineWidth = 1.4;
@@ -1346,12 +1347,7 @@ function drawEnemy(c, e, tt) {
           c.beginPath(); c.arc(1, -2, 3, 0, TAU); c.fill();
         }
       } else if (e.hardpoint && !e.active) {
-        c.globalAlpha = 0.45;
-        drawSpr(c, _pim, 42, 42);
-        c.globalAlpha = 1;
-        c.strokeStyle = "rgba(150,170,200,0.55)";
-        c.lineWidth = 1.5;
-        c.strokeRect(-11, -11, 22, 22);
+        // v0.18: wingtip pods stay fully retracted/invisible until they deploy
       } else {
         drawSprHit(c, _pim, 46, 46, flash);
         c.fillStyle = e.role === "mortar" ? "rgba(255,168,55,0.88)" : "rgba(255,75,115,0.88)";
@@ -1554,13 +1550,7 @@ function drawEnemy(c, e, tt) {
         break;
       }
       if (e.hardpoint && !e.active) {
-        c.fillStyle = "#485060";
-        poly(c, [-12, -9, 12, -9, 13, 5, 5, 11, -5, 11, -13, 5]); c.fill();
-        c.strokeStyle = "#7a8499"; c.lineWidth = 1.4; c.stroke();
-        c.strokeStyle = "#262b36"; c.lineWidth = 1.5;
-        c.beginPath(); c.moveTo(-9, 1); c.lineTo(9, 1); c.moveTo(0, -7); c.lineTo(0, 9); c.stroke();
-        c.fillStyle = "#6c768a"; c.beginPath(); c.arc(-6, -4, 1.5, 0, TAU); c.arc(6, -4, 1.5, 0, TAU); c.fill();
-        break;
+        break; // v0.18: retracted pods draw nothing (procedural fallback)
       }
       c.fillStyle = flash ? "#ffffff" : e.role === "mortar" ? "#e09f5a" : "#c0c6d4";
       poly(c, [-13, -10, 13, -10, 15, 6, 6, 13, -6, 13, -15, 6]); c.fill(); c.stroke();
@@ -3688,6 +3678,7 @@ function drawAlly(c, a, tt) {
           sp.active = true;
           pop(run2, sp.x, sp.y - 22, "SWEEP POD ONLINE!", "#ff5d73", 13);
           burst(run2, sp.x, sp.y, "#ff5d73", 10, 120, 0.35, 3);
+          run2.parts.push({ x: sp.x, y: sp.y, vx: 0, vy: 0, life: 0.42, max: 0.42, size: 40, color: "#ff5d73", kind: "ring" }); // v0.18 deploy ring
         }
       }
       if (b.btype === "hive") {
@@ -3720,6 +3711,7 @@ function drawAlly(c, a, tt) {
         mortarPod.mortarCd = 1.5;
         pop(run2, mortarPod.x, mortarPod.y - 22, "MORTAR POD ONLINE!", "#ff9f43", 13);
         burst(run2, mortarPod.x, mortarPod.y, "#ff9f43", 10, 120, 0.35, 3);
+        run2.parts.push({ x: mortarPod.x, y: mortarPod.y, vx: 0, vy: 0, life: 0.42, max: 0.42, size: 40, color: "#ff9f43", kind: "ring" }); // v0.18 deploy ring
       }
 
       // Main Hull Mine Deployment (regular hull ability across all phases)
@@ -5685,7 +5677,7 @@ function drawAlly(c, a, tt) {
     }
     for (const e of run2.enemies) {
       drawEnemy(c, e, tt);
-      if (e.chillT > 0) { c.strokeStyle = "rgba(130,240,255,0.75)"; c.lineWidth = 2; c.beginPath(); c.arc(e.x, e.y, e.r + 4, 0, TAU); c.stroke(); }
+      if (e.chillT > 0 && !(e.hardpoint && !e.active)) { c.strokeStyle = "rgba(130,240,255,0.75)"; c.lineWidth = 2; c.beginPath(); c.arc(e.x, e.y, e.r + 4, 0, TAU); c.stroke(); }
       if (e.kind === "turret" && e.hardpoint && e.active && !e.wreck && e.hp > 0) {
         const bw2 = 34, bx2 = e.x - bw2 / 2, by2 = e.y - e.r - 12;
         c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(bx2, by2, bw2, 4);
