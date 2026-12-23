@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.19.1';
+const VERSION = 'v0.19.2';
 const SECTOR_WAVES = 4;
 const BEAM_AST_TICK = 0.1; // v0.13: Ion Laser asteroid hit tick (was 0.28s)
 let selectedTechId = 'core';
@@ -632,7 +632,7 @@ const CORE_IDS = ["glass", "aegis", "salvage", "overclock"];
 const PUPS = {
   overdrive: { name: "OVERDRIVE", dur: 7.5, color: "#38bdf8", desc: "+65% fire rate" },
   aegis: { name: "AEGIS WARD", dur: 5.5, color: "#38bdf8", desc: "Absorbs 2 hits (5.5s)" },
-  magnet: { name: "SCRAP MAGNET", dur: 7, color: "#f59e0b", desc: "Pulls scrap & keys (2x scrap)" },
+  magnet: { name: "SCRAP MAGNET", dur: 7, color: "#38bdf8", desc: "Pulls scrap & keys (2x scrap)" },
   emp: { name: "EMP SURGE", dur: 5.5, color: "#38bdf8", desc: "Shockwaves clear bullets" },
   homing: { name: "HOMING", dur: 8, color: "#c084fc", desc: "Timed Homing Optics: primary shots curve toward enemies" },
   overclock: { name: "WEAPON SURGE", dur: 11, color: "#c084fc", desc: "+1 Primary Weapon Level (Apex Lv.6 at max)" }
@@ -921,6 +921,7 @@ function newRun(ship, save, w, h) {
     pshots: [],
     eshots: [],
     missiles: [],
+    missileQueue: [],
     scraps: [],
     parts: [],
     pops: [],
@@ -2342,6 +2343,7 @@ function drawAlly(c, a, tt) {
     run2.waveHits = 0;
     run2.mortars = []; run2.mines = []; run2.grids = []; run2.emissiles = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = []; run2.pdLines = [];
     run2.cryoBeams = []; run2.gravPods = []; run2.ionBeams = []; run2.ricochetBeams = []; run2.beamTick = 0; run2.beamPulseT = 0; run2.beamCritT = 0;
+    clearMissileQueue(run2); // v0.19.2
     run2.novaCharges = auxLv(run2, "nova");
     clearActiveBuffs(run2, true);
     run2.pupDropCd = 1.5;
@@ -2916,7 +2918,7 @@ function drawAlly(c, a, tt) {
           if (Math.random() < (hb >= 2 ? 0.45 : 0.25)) {
             const heal = Math.min(10, Math.max(0, run2.maxHull - run2.hull));
             run2.hull = Math.min(run2.maxHull, run2.hull + 10);
-            pop(run2, e.x, e.y - 22, heal > 0 ? "+10 HULL REPAIR" : "HULL FULL", "#34d399", 12);
+            pop(run2, e.x, e.y - 22, heal > 0 ? "+10 HULL REPAIR" : "HULL FULL", "#f0fdf4", 12);
           }
         }
         pop(run2, e.x, e.y - 10, "CHAMPION DOWN!", "#ffd24c", 13);
@@ -3587,6 +3589,7 @@ function drawAlly(c, a, tt) {
       run2.dying = true;
       run2.deathT = 0;
       run2.deathStage = 0;
+      clearMissileQueue(run2); // v0.19.2
       run2.debris = [];
       run2.drag = null;
       run2.ionBeams = [];
@@ -4160,6 +4163,29 @@ function drawAlly(c, a, tt) {
       if (pts.length > 2) run2.arcs.push({ pts, t: 0.14 });
     }
   };
+  // v0.19.2: Homing Micro-Missile ripple salvo (1 missile / 0.065s, alternating left/right wing pods, outward fan)
+  const MISSILE_RIPPLE = 0.065;
+  const launchQueuedMissile = (run2) => {
+    const q = run2.missileQueue;
+    if (!q || !q.length) return;
+    const spec = q.shift();
+    const idx = run2.missileQIdx = (run2.missileQIdx || 0) + 1;
+    const side = idx % 2 === 1 ? -1 : 1;
+    const tier = Math.floor((idx - 1) / 2);
+    const pod = Math.min(16, 11 + tier * 2.5);
+    const a = -Math.PI / 2 + side * (0.32 + tier * 0.2);
+    run2.missiles.push({ x: run2.px + side * pod, y: run2.py - 2, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, life: 3, dmg: spec.dmg, trail: 0 });
+    if (run2.parts.length < 80) run2.parts.push({ x: run2.px + side * pod, y: run2.py, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 14, color: "#ffd28a", kind: "ring" });
+    sfx("sawtooth", 200, 500, 0.1, 0.025);
+  };
+  const tickMissileQueue = (run2, dt) => {
+    const q = run2.missileQueue;
+    if (!q || !q.length) return;
+    run2.missileQT = (run2.missileQT || 0) + dt;
+    while (q.length && run2.missileQT >= MISSILE_RIPPLE) { run2.missileQT -= MISSILE_RIPPLE; launchQueuedMissile(run2); }
+  };
+  const clearMissileQueue = (run2) => { run2.missileQueue = []; run2.missileQT = 0; run2.missileQIdx = 0; };
+
   const fireWeapons = (run2, dt) => {
     run2.ionBeams = [];
     if (run2.dying || run2.dead || run2.clearPhase) return;
@@ -4359,16 +4385,21 @@ function drawAlly(c, a, tt) {
       }
     }
     if (auxLv(run2, "missiles") > 0) {
+      tickMissileQueue(run2, dt);
       run2.misCd -= dt;
-      if (run2.misCd <= 0) {
+      if (run2.misCd <= 0 && !(run2.missileQueue && run2.missileQueue.length)) {
         const l = auxLv(run2, "missiles");
         run2.misCd = 1.7 / rateMul;
         const n = l >= 5 ? 5 : l >= 4 ? 4 : l >= 2 ? 3 : 2;
+        // v0.19.2: ripple salvo - queue the volley; missiles peel out one-by-one every 65ms from alternating wing pods
+        run2.missileQueue = [];
+        run2.missileQT = 0;
+        run2.missileQIdx = 0;
         for (let k = 0; k < n; k++) {
-          const a = -Math.PI / 2 + (k - (n - 1) / 2) * 0.5;
           const r = rollDmg(run2, 16 * (1 + (l >= 3 ? 0.4 : 0) + (l >= 5 ? 0.4 : 0)) * run2.blastMul * auxBonus);
-          run2.missiles.push({ x: run2.px, y: run2.py - 8, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, life: 3, dmg: r.d, trail: 0 });
+          run2.missileQueue.push({ dmg: r.d });
         }
+        launchQueuedMissile(run2); // first missile fires immediately
         if (comboId === "blades+missiles") {
           const bl = auxLv(run2, "blades");
           const cnt = bl + 1;
@@ -4380,7 +4411,6 @@ function drawAlly(c, a, tt) {
             run2.pshots.push({ x: bx, y: by, vx: Math.cos(ba) * 440, vy: Math.sin(ba) * 440, dmg: 14 * auxBonus, r: 3, pierce: 0, crit: false, gold: true, fromAux: true });
           }
         }
-        sfx("sawtooth", 200, 500, 0.15, 0.03);
       }
     }
     if (auxLv(run2, "arc") > 0) {
@@ -5716,12 +5746,12 @@ function drawAlly(c, a, tt) {
       c.save();
       c.translate(s.x, s.y);
       c.rotate(tt * 3 + s.v);
-      c.fillStyle = "rgba(245,158,11,0.28)";
+      c.fillStyle = "rgba(93,255,194,0.25)";
       const gr = 5 + Math.min(4, s.v * 0.6);
       c.beginPath();
       c.arc(0, 0, gr * 1.8, 0, TAU);
       c.fill();
-      c.fillStyle = "#f59e0b";
+      c.fillStyle = "#5dffc2";
       const r = 3 + Math.min(4, s.v * 0.6);
       poly(c, [0, -r * 1.4, r, 0, 0, r * 1.4, -r, 0]);
       c.fill();
@@ -6227,7 +6257,7 @@ function drawAlly(c, a, tt) {
       if (run2.kestrelBarrier > 0) { c.strokeStyle = "rgba(56,189,248,0.75)"; c.lineWidth = 2.5; c.setLineDash([8, 4]); c.beginPath(); c.arc(run2.px, run2.py, 44, -tt * 1.5, -tt * 1.5 + TAU); c.stroke(); c.setLineDash([]); }
       if (run2.pu.aegis > 0) { c.strokeStyle = "rgba(56,189,248,0.9)"; c.lineWidth = 3; c.beginPath(); c.arc(run2.px, run2.py, 36, 0, TAU); c.stroke(); c.fillStyle = "rgba(56,189,248,0.12)"; c.beginPath(); c.arc(run2.px, run2.py, 36, 0, TAU); c.fill(); }
       if (run2.pu.overdrive > 0) { c.strokeStyle = "rgba(56,189,248,0.85)"; c.lineWidth = 2; c.beginPath(); c.arc(run2.px, run2.py, 33 + Math.sin(tt * 20) * 2, 0, TAU); c.stroke(); }
-      if (run2.pu.magnet > 0) { c.strokeStyle = "rgba(245,158,11,0.78)"; c.lineWidth = 2; c.setLineDash([4, 6]); c.beginPath(); c.arc(run2.px, run2.py, 40, tt * 2, tt * 2 + TAU); c.stroke(); c.setLineDash([]); }
+      if (run2.pu.magnet > 0) { c.strokeStyle = "rgba(56,189,248,0.78)"; c.lineWidth = 2; c.setLineDash([4, 6]); c.beginPath(); c.arc(run2.px, run2.py, 40, tt * 2, tt * 2 + TAU); c.stroke(); c.setLineDash([]); }
       if (run2.pu.emp > 0) { c.strokeStyle = "rgba(56,189,248,0.8)"; c.lineWidth = 2; c.beginPath(); c.arc(run2.px, run2.py, 28, 0, TAU); c.stroke(); }
       if (run2.pu.overclock > 0) {
         c.strokeStyle = "rgba(192,132,252,0.88)"; c.lineWidth = 2.2;
