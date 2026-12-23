@@ -1,5 +1,5 @@
-// Starfall Rogue service worker: network-first, cache fallback for offline play.
-const CACHE = "starfall-rogue-v0.15-pwa1";
+// Starfall service worker: network-first, cache fallback for offline play.
+const CACHE = "starfall-v0.15-pwa1";
 const PRECACHE = ["./"];
 
 self.addEventListener("install", (event) => {
@@ -9,7 +9,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.startsWith("starfall-rogue-")).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.startsWith("starfall-")).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 

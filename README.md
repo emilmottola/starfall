@@ -1,8 +1,8 @@
-# Starfall Rogue
+# Starfall
 
 A 2D portrait roguelite spaceship shooter for mobile and desktop web.
 
-**Play:** https://emilmottola.github.io/starfall-rogue/
+**Play:** https://emilmottola.github.io/starfall/
 
 ## Controls
 

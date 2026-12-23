@@ -6129,7 +6129,7 @@ function drawAlly(c, a, tt) {
       inner.appendChild(top);
       const hero = h("div", "splash-hero");
       hero.appendChild(h("div", "splash-kicker", "DEEP SPACE ROGUELITE"));
-      hero.appendChild(h("div", "splash-title", "STARFALL ROGUE"));
+      hero.appendChild(h("div", "splash-title", "STARFALL"));
       hero.appendChild(h("p", "splash-sub", "Endless sectors · branching tech · rivals & wingmen"));
       inner.appendChild(hero);
       const foot = h("div", "stack small-gap splash-foot");
@@ -6354,7 +6354,7 @@ function drawAlly(c, a, tt) {
       const topBar = h("div", "row tiny-gap");
       topBar.appendChild(h("span", "verbadge", VERSION));
       ht.appendChild(topBar);
-      ht.appendChild(h("div", "h1 big", "Starfall Rogue"));
+      ht.appendChild(h("div", "h1 big", "Starfall"));
       ht.appendChild(h("p", "sub", VERSION + " playtest · vertical roguelite shooter"));
       head.appendChild(ht);
       const hBtns = h("div", "row tiny-gap");
