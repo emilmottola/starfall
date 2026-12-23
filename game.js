@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.19';
+const VERSION = 'v0.19.1';
 const SECTOR_WAVES = 4;
 const BEAM_AST_TICK = 0.1; // v0.13: Ion Laser asteroid hit tick (was 0.28s)
 let selectedTechId = 'core';
@@ -2001,7 +2001,7 @@ function drawAlly(c, a, tt) {
   const sfx = (kind, f0, f1, dur, vol) => {
     if (!muted) tone(kind, f0, f1, dur, vol);
   };
-  // ---------- Soundtrack Music Controller (v0.19: 5 Ambient tracks + single-active-track lock) ----------
+  // ---------- Soundtrack Music Controller (v0.19: 5 Ambient tracks + single-active-track lock; v0.19.1: + wave3) ----------
   const MUSIC_URLS = {
     menu: "./audio/menu.mp3",
     ambient1: "./audio/ambient_1.mp3",
@@ -2011,9 +2011,11 @@ function drawAlly(c, a, tt) {
     ambient5: "./audio/ambient_5.mp3",
     wave1: "./audio/wave1.mp3",
     wave2: "./audio/wave2.mp3",
+    wave3: "./audio/wave3.mp3",
     boss: "./audio/boss.mp3"
   };
-  const MUSIC_VOL = { menu: 0.28, ambient1: 0.26, ambient2: 0.26, ambient3: 0.26, ambient4: 0.26, ambient5: 0.26, wave1: 0.36, wave2: 0.36, boss: 0.42 };
+  const WAVE_TRACKS = ["wave1", "wave2", "wave3"];
+  const MUSIC_VOL = { menu: 0.28, ambient1: 0.26, ambient2: 0.26, ambient3: 0.26, ambient4: 0.26, ambient5: 0.26, wave1: 0.36, wave2: 0.36, wave3: 0.25, boss: 0.42 };
   const musicTracks = {};
   let musicUnlocked = false;
   let musicSuspended = false;
@@ -2141,7 +2143,7 @@ function drawAlly(c, a, tt) {
         return "ambient" + ((((run.wave || 1) - 1 + ambientIdx) % 5) + 1);
       }
       const secIdx = Math.floor(Math.max(0, (run.wave || 1) - 1) / SECTOR_WAVES);
-      return secIdx % 2 === 0 ? "wave1" : "wave2";
+      return WAVE_TRACKS[secIdx % WAVE_TRACKS.length]; // v0.19.1: rotate wave1 -> wave2 -> wave3 by sector
     }
     return "ambient" + ((ambientIdx % 5) + 1);
   };
