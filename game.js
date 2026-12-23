@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.16';
+const VERSION = 'v0.17';
 const SECTOR_WAVES = 4;
 const BEAM_AST_TICK = 0.1; // v0.13: Ion Laser asteroid hit tick (was 0.28s)
 let selectedTechId = 'core';
@@ -32,23 +32,138 @@ const SPRITE_NAMES = [
   "bg_nebula_deep", "bg_nebula_mid", "bg_nebula_boss"
 ];
 const SPRITES = {};
+const SPRITE_BAKED = {};
+// v0.17 readability pass: friend/foe rim colors baked ONCE at load into offscreen canvases.
+const BAKE_HOSTILE = new Set([
+  "ship_vex", "boss_1", "boss_1_pod", "boss_2", "boss_3", "boss_4", "boss_5",
+  "enemy_scout", "enemy_weaver", "enemy_gunship", "enemy_sniper", "enemy_carrier",
+  "enemy_bulwark", "enemy_bomber", "enemy_miniboss"
+]);
+const BAKE_FRIENDLY = new Set(["ship_viper", "ship_bastion", "ship_swarm", "ship_phantom", "ship_kestrel"]);
+const BAKE_ASTEROID = new Set(["asteroid_1", "asteroid_2", "asteroid_3"]);
+function bakeAdjust(cv, bright, contrast, sat, dark) {
+  // Pixel-level brightness/contrast/saturation (works identically on iOS Safari & Chrome; no ctx.filter dependency)
+  const g = cv.getContext("2d");
+  let id;
+  try { id = g.getImageData(0, 0, cv.width, cv.height); } catch (_e) { return; }
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    let r = d[i], gg = d[i + 1], b = d[i + 2];
+    if (sat !== 1) {
+      const l = 0.299 * r + 0.587 * gg + 0.114 * b;
+      r = l + (r - l) * sat; gg = l + (gg - l) * sat; b = l + (b - l) * sat;
+    }
+    r = ((r - 128) * contrast + 128) * bright * dark;
+    gg = ((gg - 128) * contrast + 128) * bright * dark;
+    b = ((b - 128) * contrast + 128) * bright * dark;
+    d[i] = r < 0 ? 0 : r > 255 ? 255 : r;
+    d[i + 1] = gg < 0 ? 0 : gg > 255 ? 255 : gg;
+    d[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+  }
+  g.putImageData(id, 0, 0);
+}
+function tintSilhouette(src, color) {
+  const t = document.createElement("canvas");
+  t.width = src.width; t.height = src.height;
+  const g = t.getContext("2d");
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = color;
+  g.fillRect(0, 0, t.width, t.height);
+  return t;
+}
+function bakeSprite(name, im) {
+  const hostile = BAKE_HOSTILE.has(name), friendly = BAKE_FRIENDLY.has(name), rock = BAKE_ASTEROID.has(name);
+  if (!hostile && !friendly && !rock) return;
+  const sw = im.naturalWidth, sh = im.naturalHeight;
+  if (!sw || !sh) return;
+  const body = document.createElement("canvas");
+  body.width = sw; body.height = sh;
+  body.getContext("2d").drawImage(im, 0, 0);
+  if (rock) {
+    bakeAdjust(body, 1, 0.95, 0.32, 0.66); // v0.17: desaturate ~68%, darken to ~0.66x: cool slate rock, sits behind hostiles
+    body._pad = 0; body._srcW = sw; body._srcH = sh;
+    SPRITE_BAKED[name] = body;
+    return;
+  }
+  bakeAdjust(body, hostile ? 1.38 : 1.22, hostile ? 1.18 : 1.08, 1, 1);
+  // Rim thickness ~2.4 CSS px at typical on-screen size; offsets are in source pixels.
+  const dispW = hostile ? (name.startsWith("boss_") && name !== "boss_1_pod" ? 138 : name === "enemy_miniboss" ? 78 : 44) : 62;
+  const off = Math.max(3, Math.round(sw / dispW * 2.4));
+  const pad = off + Math.ceil(sw * 0.03) + 2;
+  const out = document.createElement("canvas");
+  out.width = sw + pad * 2; out.height = sh + pad * 2;
+  const g = out.getContext("2d");
+  const rimCol = hostile ? "#ff4536" : "#38e8ff";
+  // Rim from the BRIGHTENED body silhouette dilated outward only (never covers interior detail)
+  const tint = tintSilhouette(body, rimCol);
+  
+  // Soft under-plate: slightly enlarged silhouette
+  const grow = sw * 0.022;
+  g.globalAlpha = hostile ? 0.34 : 0.26;
+  g.drawImage(tint, pad - grow, pad - grow, sw + grow * 2, sh + grow * 2);
+  // Crisp silhouette rim in 8 directions
+  g.globalAlpha = hostile ? 0.72 : 0.66;
+  const dg = off * 0.7071;
+  const dirs = [[off, 0], [-off, 0], [0, off], [0, -off], [dg, dg], [-dg, dg], [dg, -dg], [-dg, -dg]];
+  for (const [dx, dy] of dirs) g.drawImage(tint, pad + dx, pad + dy);
+  if (hostile) {
+    // Second, tighter hot-orange inner edge so the rim reads warm coral rather than flat red
+    const inner = tintSilhouette(body, "#ff8a4a");
+    g.globalAlpha = 0.5;
+    const o2 = off * 0.5, d2 = o2 * 0.7071;
+    for (const [dx, dy] of [[o2, 0], [-o2, 0], [0, o2], [0, -o2], [d2, d2], [-d2, d2], [d2, -d2], [-d2, -d2]]) g.drawImage(inner, pad + dx, pad + dy);
+  }
+  g.globalAlpha = 1;
+  g.drawImage(body, pad, pad);
+  if (hostile || friendly) {
+    // Punch the original silhouette out of the rim layer so only the OUTSIDE edge remains
+    const rg = out.getContext("2d");
+    const ring = document.createElement("canvas");
+    ring.width = out.width; ring.height = out.height;
+    const q = ring.getContext("2d");
+    q.drawImage(out, 0, 0);
+    q.globalCompositeOperation = "destination-out";
+    q.drawImage(body, pad, pad);
+    // Rebuild: rim ring first, body on top
+    rg.clearRect(0, 0, out.width, out.height);
+    rg.drawImage(ring, 0, 0);
+    rg.drawImage(body, pad, pad);
+  }
+  out._pad = pad; out._srcW = sw; out._srcH = sh;
+  SPRITE_BAKED[name] = out;
+}
 for (const _sn of SPRITE_NAMES) {
   const _im = new Image();
   _im.decoding = "async";
+  const _nm = _sn;
+  _im.onload = () => { try { bakeSprite(_nm, _im); } catch (_e) { /* fall back to raw sprite */ } };
   _im.src = "./assets/" + _sn + ".webp";
   SPRITES[_sn] = _im;
 }
 function spr(name) {
+  const bk = SPRITE_BAKED[name];
+  if (bk) return bk;
   const im = SPRITES[name];
   return (im && im.complete && im.naturalWidth > 0) ? im : null;
 }
+// Draw a (possibly padded, rim-baked) sprite centered, keeping the body at w x h.
+function drawSpr(c, im, w, h) {
+  if (im._pad) {
+    const dw = w * im.width / im._srcW, dh = h * im.height / im._srcH;
+    c.drawImage(im, -dw * 0.5, -dh * 0.5, dw, dh);
+  } else {
+    c.drawImage(im, -w * 0.5, -h * 0.5, w, h);
+  }
+}
 function drawSprHit(c, im, w, h, flash) {
-  c.drawImage(im, -w * 0.5, -h * 0.5, w, h);
+  drawSpr(c, im, w, h);
   if (flash) {
     c.save();
     c.globalCompositeOperation = "lighter";
     c.globalAlpha = 0.78;
-    c.drawImage(im, -w * 0.5, -h * 0.5, w, h);
+    drawSpr(c, im, w, h);
     c.restore();
   }
 }
@@ -1093,7 +1208,7 @@ function drawShip(c, id, x, y, sc, tt, thrust, bank) {
   }
   if (_im) {
     const sz = id === "bastion" ? 56 : id === "swarm" ? 54 : 52;
-    c.drawImage(_im, -sz * 0.5, -sz * 0.5, sz, sz);
+    drawSpr(c, _im, sz, sz);
     c.restore();
     return;
   }
@@ -1224,7 +1339,7 @@ function drawEnemy(c, e, tt) {
     if (_pim) {
       if (e.wreck) {
         c.globalAlpha = 0.34;
-        c.drawImage(_pim, -20, -20, 40, 40);
+        drawSpr(c, _pim, 40, 40);
         c.globalAlpha = 1;
         if (Math.floor(tt * 6 + (e.side || 0)) % 2 === 0) {
           c.fillStyle = "rgba(255,140,60,0.85)";
@@ -1232,7 +1347,7 @@ function drawEnemy(c, e, tt) {
         }
       } else if (e.hardpoint && !e.active) {
         c.globalAlpha = 0.45;
-        c.drawImage(_pim, -21, -21, 42, 42);
+        drawSpr(c, _pim, 42, 42);
         c.globalAlpha = 1;
         c.strokeStyle = "rgba(150,170,200,0.55)";
         c.lineWidth = 1.5;
@@ -1334,11 +1449,28 @@ function drawEnemy(c, e, tt) {
     if (_eim) {
       if (e.kind === "weaver") c.rotate(Math.sin(e.t * 3 + (e.ph || 0)) * 0.32);
       else if (e.kind === "side") c.rotate(e.vx > 0 ? -Math.PI / 2 : Math.PI / 2);
+      const _isMini = e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "elite";
       const sz = Math.max(
-        e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "elite" ? 68 :
+        _isMini ? 68 :
         e.kind === "bulwark" || e.kind === "bomber" || e.kind === "bombardier" || e.kind === "carrier" || e.kind === "mcarrier" || e.kind === "gunship" ? 48 : 34,
         e.r * 2.55
-      );
+      ) * (_isMini ? 1.15 : 1.27); // v0.17: bigger, more readable enemies (visual only; hitboxes unchanged)
+      // v0.17: hot crimson-orange hostile thruster flares at the rear (top; enemies face down)
+      {
+        const fl = sz * 0.2 + Math.sin(tt * 34 + (e.ph || 0) * 3) * sz * 0.05;
+        const ry = -sz * 0.4;
+        const ox = sz * 0.11, fw = sz * 0.065;
+        const outer = e.hero ? "#ffb02e" : "#ff4a2a";
+        const inner = e.hero ? "#fff3b0" : "#ffd2a0";
+        for (const sx of [-ox, ox]) {
+          c.fillStyle = "rgba(20,4,8,0.55)";
+          poly(c, [sx - fw * 1.7, ry + 1, sx, ry - fl * 1.18, sx + fw * 1.7, ry + 1]); c.fill();
+          c.fillStyle = outer;
+          poly(c, [sx - fw, ry, sx, ry - fl, sx + fw, ry]); c.fill();
+          c.fillStyle = inner;
+          poly(c, [sx - fw * 0.45, ry, sx, ry - fl * 0.55, sx + fw * 0.45, ry]); c.fill();
+        }
+      }
       drawSprHit(c, _eim, sz, sz, flash);
       if (e.kind === "gunship" && e.shieldHp > 0) {
         c.strokeStyle = "rgba(140,210,255," + (0.4 + 0.5 * Math.min(1, e.shieldHp / 40)).toFixed(2) + ")";
@@ -1777,7 +1909,7 @@ function drawAlly(c, a, tt) {
   c.fillStyle = "#e6fcff";
   c.beginPath(); c.moveTo(-2, by); c.lineTo(2, by); c.lineTo(0, by + f * 0.55); c.closePath(); c.fill();
   if (_im) {
-    c.drawImage(_im, -28, -28, 56, 56);
+    drawSpr(c, _im, 56, 56);
     c.restore();
     return;
   }
@@ -5390,13 +5522,13 @@ function drawAlly(c, a, tt) {
     const _imDeep = spr("bg_nebula_deep");
     const _imBoss = spr("bg_nebula_boss");
     if (_imDeep) {
-      drawTiledBg(c, _imDeep, w, h, bgScrollDeep, 1);
+      drawTiledBg(c, _imDeep, w, h, bgScrollDeep, 0.58); // v0.17 deeper backdrop
     } else {
       c.fillStyle = "rgba(95,38,165,0.12)"; c.beginPath(); c.arc(w * 0.75, h * 0.3, w * 0.55, 0, TAU); c.fill();
       c.fillStyle = "rgba(35,85,175,0.10)"; c.beginPath(); c.arc(w * 0.2, h * 0.75, w * 0.45, 0, TAU); c.fill();
     }
     if (_imBoss && bossBgMix > 0.01) {
-      drawTiledBg(c, _imBoss, w, h, bgScrollDeep * 1.15, bossBgMix * 0.92);
+      drawTiledBg(c, _imBoss, w, h, bgScrollDeep * 1.15, bossBgMix * 0.62); // v0.17
     }
     if (starsFar.length === 0) initParallaxStars();
     // Layer 1: Far depth-of-field bokeh stars
@@ -5411,7 +5543,7 @@ function drawAlly(c, a, tt) {
     // Layer 2: Seamless mid-layer transparent parallax nebula tendrils
     const _imMid = spr("bg_nebula_mid");
     if (_imMid) {
-      drawTiledBg(c, _imMid, w, h, bgScrollMid, 0.58);
+      drawTiledBg(c, _imMid, w, h, bgScrollMid, 0.30); // v0.17
     }
     // Layer 3: Mid-field crisp stars
     for (const s of starsMid) {
@@ -5429,6 +5561,9 @@ function drawAlly(c, a, tt) {
       c.fillStyle = "rgba(180,225,255," + s.a.toFixed(2) + ")";
       c.fillRect(s.x * w, s.y * h, 1.3, s.len * (_bgSpd > 1.5 ? 1.8 : 1));
     }
+    // v0.17: deep-space contrast scrim over all background layers, before gameplay entities
+    c.fillStyle = "rgba(4, 3, 12, 0.34)";
+    c.fillRect(0, 0, w, h);
     if (!run2) {
       if (attract === "splash") {
         // Distant ringed planet + nebula vista (zero gradients, zero shadowBlur)
@@ -5871,7 +6006,7 @@ function drawAlly(c, a, tt) {
     for (const dc of run2.vexDecoys) {
       c.save(); c.globalAlpha = 0.45 + 0.15 * Math.sin(tt * 20); c.translate(dc.x, dc.y);
       const _vim = spr("ship_vex");
-      if (_vim) { c.drawImage(_vim, -30, -30, 60, 60); }
+      if (_vim) { drawSpr(c, _vim, 60, 60); }
       else { c.fillStyle = "#d91638"; c.strokeStyle = "#ff6b85"; c.lineWidth = 1.5; poly(c, [0, 22, 18, -8, 0, -16, -18, -8]); c.fill(); c.stroke(); }
       c.restore();
     }
