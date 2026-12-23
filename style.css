@@ -433,3 +433,20 @@ body.game-page #stage { height: 100%; }
 .comboprev { display: inline-block; font-size: 11px; font-weight: 700; color: #9effda; background: rgba(93,255,194,0.12); border: 1px solid rgba(93,255,194,0.38); border-radius: 6px; padding: 3px 8px; }
 .contracts-mini { width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); text-align: left; }
 .cmini-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #cfe0ff; margin-top: 4px; }
+
+/* v0.15: Post-Run Debrief, Achievement Filters, Mastery Gate & Cap Hints */
+.over-screen .h1 { font-size: 24px; }
+.debrief-card { text-align: left; padding: 10px 12px; gap: 6px; }
+.debrief-card.ach-debrief { border-color: rgba(255,210,76,0.45); background: rgba(255,210,76,0.06); }
+.debrief-card.con-debrief { border-color: rgba(93,255,194,0.4); background: rgba(93,255,194,0.05); }
+.debrief-card.unlock-card { border-color: rgba(77,227,255,0.6); background: rgba(77,227,255,0.1); }
+.debrief-hd { font-size: 13px; font-weight: 800; letter-spacing: 0.03em; color: #e8f1ff; }
+.debrief-hd.gold { color: #ffd24c; }
+.debrief-hd.mint { color: #5dffc2; }
+.debrief-item { font-size: 13px; color: #bfefff; font-weight: 600; }
+.debrief-ach-row { padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+.ach-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.ach-tab { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+.ach-tab.active { background: rgba(77,227,255,0.2); border-color: #4de3ff; color: #ffffff; }
+.caphint { margin: 4px 0 8px; padding: 6px 10px; border-radius: 8px; background: rgba(255,210,76,0.1); border: 1px solid rgba(255,210,76,0.38); color: #ffe388; font-size: 11.5px; font-weight: 650; text-align: center; }
+.ti-req.gate-locked { color: #ffd24c; }
