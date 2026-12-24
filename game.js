@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.24';
+const VERSION = 'v0.25';
 const WEAPON_LV_PALETTES = [
   null,
   { main: "#fde047", core: "#fefce8", outer: "rgba(250,204,21,0.26)", spark: "#fef08a" },   // Lv.1 Warm Yellow
@@ -253,39 +253,35 @@ const SHIPS = {
 const SHIP_UNLOCKS = {
   viper: { label: "Starter Hull", check: () => true, prog: () => ({ cur: 1, max: 1, txt: "Unlocked" }) },
   bastion: {
-    label: "Defeat 5 Bosses lifetime or reach Wave 12",
-    check: (s) => ((s.stats && s.stats.bossesDefeated) || 0) >= 5 || (s.bestWave || 0) >= 12,
+    label: "Complete 5 Runs & defeat 8 Bosses lifetime",
+    check: (s) => ((s.stats && s.stats.runs) || 0) >= 5 && ((s.stats && s.stats.bossesDefeated) || 0) >= 8,
     prog: (s) => {
-      const b = Math.min(5, (s.stats && s.stats.bossesDefeated) || 0);
-      const w = Math.min(12, s.bestWave || 0);
-      return (b / 5) >= (w / 12)
-        ? { cur: b, max: 5, txt: "Bosses " + b + "/5 (or Wave " + w + "/12)" }
-        : { cur: w, max: 12, txt: "Wave " + w + "/12 (or Bosses " + b + "/5)" };
+      const r = Math.min(5, (s.stats && s.stats.runs) || 0);
+      const b = Math.min(8, (s.stats && s.stats.bossesDefeated) || 0);
+      const pct = Math.round(((r / 5) + (b / 8)) * 50);
+      return { cur: pct, max: 100, txt: "Runs " + r + "/5 · Bosses " + b + "/8" };
     }
   },
   swarm: {
-    label: "Defeat 10 Bosses, Vex 5×, or reach Wave 16",
-    check: (s) => ((s.stats && s.stats.bossesDefeated) || 0) >= 10 || ((s.stats && s.stats.rivalDefeats) || 0) >= 5 || (s.bestWave || 0) >= 16,
+    label: "Complete 10 Runs, defeat 18 Bosses & Vex 4×",
+    check: (s) => ((s.stats && s.stats.runs) || 0) >= 10 && ((s.stats && s.stats.bossesDefeated) || 0) >= 18 && ((s.stats && s.stats.rivalDefeats) || 0) >= 4,
     prog: (s) => {
-      const b = Math.min(10, (s.stats && s.stats.bossesDefeated) || 0);
-      const v = Math.min(5, (s.stats && s.stats.rivalDefeats) || 0);
-      const w = Math.min(16, s.bestWave || 0);
-      if ((b / 10) >= (v / 5) && (b / 10) >= (w / 16)) return { cur: b, max: 10, txt: "Bosses " + b + "/10 (or Vex " + v + "/5 · W" + w + "/16)" };
-      if ((v / 5) >= (w / 16)) return { cur: v, max: 5, txt: "Vex " + v + "/5 (or Bosses " + b + "/10 · W" + w + "/16)" };
-      return { cur: w, max: 16, txt: "Wave " + w + "/16 (or Bosses " + b + "/10 · Vex " + v + "/5)" };
+      const r = Math.min(10, (s.stats && s.stats.runs) || 0);
+      const b = Math.min(18, (s.stats && s.stats.bossesDefeated) || 0);
+      const v = Math.min(4, (s.stats && s.stats.rivalDefeats) || 0);
+      const pct = Math.round(((r / 10) + (b / 18) + (v / 4)) / 3 * 100);
+      return { cur: pct, max: 100, txt: "Runs " + r + "/10 · Bosses " + b + "/18 · Vex " + v + "/4" };
     }
   },
   phantom: {
-    label: "15 Bosses + 1 Boss at Threat 2+ (or Wave 22)",
-    check: (s) => (((s.stats && s.stats.bossesDefeated) || 0) >= 15 && ((s.stats && s.stats.threat2Bosses) || 0) >= 1) || (s.bestWave || 0) >= 22,
+    label: "Complete 15 Runs, defeat 30 Bosses & 3 Bosses at Threat 2+",
+    check: (s) => ((s.stats && s.stats.runs) || 0) >= 15 && ((s.stats && s.stats.bossesDefeated) || 0) >= 30 && ((s.stats && s.stats.threat2Bosses) || 0) >= 3,
     prog: (s) => {
-      const b = Math.min(15, (s.stats && s.stats.bossesDefeated) || 0);
-      const t2 = Math.min(1, (s.stats && s.stats.threat2Bosses) || 0);
-      const w = Math.min(22, s.bestWave || 0);
-      const pBoss = (b + t2 * 3) / 18;
-      return pBoss >= (w / 22)
-        ? { cur: b, max: 15, txt: "Bosses " + b + "/15 · Threat 2+ " + t2 + "/1 (or W" + w + "/22)" }
-        : { cur: w, max: 22, txt: "Wave " + w + "/22 (or 15 Bosses + Threat 2+)" };
+      const r = Math.min(15, (s.stats && s.stats.runs) || 0);
+      const b = Math.min(30, (s.stats && s.stats.bossesDefeated) || 0);
+      const t2 = Math.min(3, (s.stats && s.stats.threat2Bosses) || 0);
+      const pct = Math.round(((r / 15) + (b / 30) + (t2 / 3)) / 3 * 100);
+      return { cur: pct, max: 100, txt: "Runs " + r + "/15 · Bosses " + b + "/30 · Threat 2+ " + t2 + "/3" };
     }
   }
 };
@@ -632,7 +628,9 @@ const TREE_POS = {
 const MINIBOSSES = {
   mfrigate: { name: "Siege Frigate", sub: "Twin cannon broadsides", color: "#ff9b42" },
   mcruiser: { name: "Aegis Cruiser", sub: "Regenerating shield arc", color: "#6ecbff" },
-  mcarrier: { name: "Carrier Corvette", sub: "Swarm drone hangar", color: "#a4ff6e" }
+  mcarrier: { name: "Carrier Corvette", sub: "Swarm drone hangar", color: "#a4ff6e" },
+  msolar: { name: "Solar Lance Cruiser", sub: "Full-lane plasma emitter", color: "#ff9b38" },
+  mprism: { name: "Prism Relay Carrier", sub: "Point-to-point laser emitter", color: "#ff4d9e" }
 };
 const MINIBOSS_IDS = ["mfrigate", "mcruiser", "mcarrier"];
 const PRIMARIES = {
@@ -982,6 +980,10 @@ function newRun(ship, save, w, h) {
     tacFire: 0,
     tacCritMul: 0,
     tacAuxRate: 0,
+    tacAuxDmg: 0,
+    tacScrap: 0,
+    tacOverclockWaves: 0,
+    tacKestrelNext: false,
     tacMagnetWave: 0,
     cryoCd: 1.4,
     cryoBeams: [],
@@ -1423,10 +1425,10 @@ function drawEnemy(c, e, tt) {
     weaver: "enemy_weaver", stalker: "enemy_weaver", prism: "enemy_weaver",
     gunship: "enemy_gunship", mortar: "enemy_gunship", cruiser: "enemy_gunship",
     sniper: "enemy_sniper",
-    carrier: "enemy_carrier", mcarrier: "enemy_carrier", minelayer: "enemy_carrier",
+    carrier: "enemy_carrier", mcarrier: "enemy_carrier", mprism: "enemy_carrier", minelayer: "enemy_carrier",
     bulwark: "enemy_bulwark",
     bomber: "enemy_bomber", bombardier: "enemy_bomber",
-    mfrigate: "enemy_miniboss", mcruiser: "enemy_miniboss", elite: "enemy_miniboss",
+    mfrigate: "enemy_miniboss", mcruiser: "enemy_miniboss", msolar: "enemy_miniboss", elite: "enemy_miniboss",
     sdrone: "drone_carrier",
     pod: "boss_2_pod"
   };
@@ -1609,10 +1611,10 @@ function drawEnemy(c, e, tt) {
     if (_eim) {
       if (e.kind === "weaver") c.rotate(Math.sin(e.t * 3 + (e.ph || 0)) * 0.32);
       else if (e.kind === "side") c.rotate(e.vx > 0 ? -Math.PI / 2 : Math.PI / 2);
-      const _isMini = e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "elite";
+      const _isMini = e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "msolar" || e.kind === "elite";
       const sz = Math.max(
         _isMini ? 68 :
-        e.kind === "bulwark" || e.kind === "bomber" || e.kind === "bombardier" || e.kind === "carrier" || e.kind === "mcarrier" || e.kind === "gunship" ? 48 : 34,
+        e.kind === "bulwark" || e.kind === "bomber" || e.kind === "bombardier" || e.kind === "carrier" || e.kind === "mcarrier" || e.kind === "mprism" || e.kind === "gunship" ? 48 : 34,
         e.r * 2.55
       ) * (_isMini ? 1.15 : 1.27); // v0.17: bigger, more readable enemies (visual only; hitboxes unchanged)
       // v0.17: hot crimson-orange hostile thruster flares at the rear (top; enemies face down)
@@ -1644,6 +1646,15 @@ function drawEnemy(c, e, tt) {
         c.beginPath(); c.arc(0, 4, e.r + 6, Math.PI * 0.14, Math.PI * 0.86); c.stroke();
         c.strokeStyle = "#d9fbff"; c.lineWidth = 2;
         c.beginPath(); c.arc(0, 4, e.r + 6, Math.PI * 0.18, Math.PI * 0.82); c.stroke();
+      }
+      if (e.kind === "msolar" || e.kind === "mprism") {
+        const eCol = e.kind === "msolar" ? "#ffb84d" : "#ff4d9e";
+        const ePulse = 0.55 + 0.35 * Math.sin(tt * 8);
+        c.strokeStyle = eCol; c.globalAlpha = ePulse; c.lineWidth = 2.4;
+        c.beginPath(); c.arc(0, 0, e.r + 8 + Math.sin(tt * 6) * 2, 0, TAU); c.stroke();
+        c.globalAlpha = 1;
+        c.fillStyle = eCol; c.beginPath(); c.arc(0, 2, 5.5, 0, TAU); c.fill();
+        c.fillStyle = "#ffffff"; c.beginPath(); c.arc(0, 2, 2.5, 0, TAU); c.fill();
       }
       c.restore();
       return;
@@ -2179,8 +2190,9 @@ function drawAlly(c, a, tt) {
     const want = runChromeActive(mode);
     if (document.body.classList.contains("run-active") === want) return;
     document.body.classList.toggle("run-active", want);
-    measure();
-    window.requestAnimationFrame(measure);
+    document.documentElement.classList.toggle("run-active", want);
+    measure(true);
+    window.requestAnimationFrame(() => measure(true));
   };
   const commitSave = (s) => {
     save = s;
@@ -2427,25 +2439,46 @@ function drawAlly(c, a, tt) {
     save = s;
     muted = s.muted;
   })();
-  const measure = () => {
+  let resetLoopClock = () => {};
+  let forceRenderNow = () => {};
+  const clearDrag = () => { if (run) run.drag = null; };
+  const measure = (force) => {
     const vv = window.visualViewport;
     // Hub chrome: size to the play area under the shared top bar / freshness line,
-    // not the whole window. Falls back to the viewport on an unwrapped page.
+    // not the whole window. Falls back to the viewport on an unwrapped page or during fullscreen transition.
     const play = document.getElementById('game-play');
-    const vw = play && play.clientWidth > 0 ? play.clientWidth : (vv && vv.width > 0 ? vv.width : window.innerWidth);
-    const vh = play && play.clientHeight > 0 ? play.clientHeight : (vv && vv.height > 0 ? vv.height : window.innerHeight);
-    const nw = Math.round(Math.min(vw, 480)), nh = Math.round(vh);
-    if (nw > 10 && nh > 10 && !(size.w === nw && size.h === nh)) { size = { w: nw, h: nh }; onResize(); }
+    const inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const rawW = (!inFs && play && play.clientWidth > 10) ? play.clientWidth : (vv && vv.width > 10 ? vv.width : window.innerWidth);
+    const rawH = (!inFs && play && play.clientHeight > 10) ? play.clientHeight : (vv && vv.height > 10 ? vv.height : window.innerHeight);
+    const nw = Math.max(240, Math.round(Math.min(rawW || window.innerWidth || 390, 480)));
+    const nh = Math.max(320, Math.round(rawH || window.innerHeight || 720));
+    const changed = !(size.w === nw && size.h === nh);
+    if (changed || force) {
+      size = { w: nw, h: nh };
+      onResize(!!force);
+    }
   };
-  const onResize = () => {
+  const onResize = (forceRefresh) => {
     stage.style.width = size.w + 'px';
     stage.style.height = size.h + 'px';
     const run2 = run;
     if (run2) {
-      const fy = run2.py / run2.h;
+      const oldH = Math.max(1, run2.h || size.h);
+      const fy = run2.py / oldH;
       run2.w = size.w; run2.h = size.h; run2.py = fy * size.h;
       run2.px = clamp(run2.px, 16, size.w - 16);
-      run2.py = clamp(run2.py, 60, size.h - 30);
+      run2.py = clamp(run2.py, 60, size.h - 42);
+    }
+    if (forceRefresh && canvas) {
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const tw = Math.max(1, Math.round(size.w * dpr));
+      const th = Math.max(1, Math.round(size.h * dpr));
+      // Force Android Chromium / DuckDuckGo WebView to re-allocate & re-composite the 2D surface after fullscreen exit
+      canvas.width = 1;
+      canvas.width = tw;
+      canvas.height = th;
+      resetLoopClock();
+      forceRenderNow();
     }
   };
 ;
@@ -2506,17 +2539,15 @@ function drawAlly(c, a, tt) {
       if (l >= 5 && id !== "hull") return;
       pool.push({ kind: "passive", id, w: 1.55, tier: l >= 3 ? "Rare" : "Common", title: PASSIVES[id].name, desc: PASSIVES[id].desc });
     });
-    // v0.21: Tactical survival & utility cards so players weigh repairing/tuning against weapon upgrades
+    // v0.25: Hybrid Tactical Surge cards — immediate clutch boost + lasting permanent run bonus
     const hullFrac = run2.hull / Math.max(1, run2.maxHull);
-    const repairAmt = Math.round(run2.maxHull * 0.40);
-    if (hullFrac < 0.98) {
-      pool.push({ kind: "tactical", id: "field_repair", w: hullFrac < 0.60 ? 3.8 : hullFrac < 0.85 ? 2.5 : 0.7, tier: "Common", title: "Hull Field Repair", desc: "Restore +" + repairAmt + " Hull (40% max hull) immediately." });
-    }
-    pool.push({ kind: "tactical", id: "shield_overcharge", w: run2.shield < run2.maxShield * 0.7 ? 2.1 : 1.55, tier: "Common", title: "Shield Capacitor Overcharge", desc: "Restore 100% Shield and gain +15% Max Shield for this run." });
-    const cacheScrap = 28 + run2.wave * 6;
-    pool.push({ kind: "tactical", id: "salvage_cache", w: 1.5, tier: "Common", title: "Salvage Cache", desc: "Gain +" + cacheScrap + " Scrap immediately & 2× pickup magnet pull next wave." });
-    pool.push({ kind: "tactical", id: "tac_tune", w: 1.65, tier: "Common", title: "Tactical Capacitor Tune", desc: "Fine-tune weapons: +8% Fire Rate & +10% Crit Damage this run." });
-    pool.push({ kind: "tactical", id: "aux_coolant", w: 1.45, tier: "Common", title: "Aux Coolant Loop", desc: "+12% Aux weapon fire rate & +10 Max Hull this run." });
+    const repairAmt = Math.round(run2.maxHull * 0.50);
+    pool.push({ kind: "tactical", id: "field_repair", w: hullFrac < 0.60 ? 3.6 : hullFrac < 0.88 ? 2.2 : 1.25, tier: "Rare", title: "Emergency Overhaul", desc: "NOW: Restore +" + repairAmt + " Hull (50% max) · RUN: +12% permanent Max Hull." });
+    pool.push({ kind: "tactical", id: "tac_tune", w: 1.85, tier: "Rare", title: "Overclock Injection", desc: "NOW: +30% Fire Rate for next 2 waves · RUN: +6% permanent Fire Rate." });
+    pool.push({ kind: "tactical", id: "shield_overcharge", w: run2.shield < run2.maxShield * 0.75 ? 2.2 : 1.6, tier: "Rare", title: "Aegis Capacitor", desc: "NOW: Restore 100% Shield + 1-hit barrier · RUN: +25 permanent Max Shield." });
+    const cacheScrap = Math.min(78, 40 + run2.wave * 4);
+    pool.push({ kind: "tactical", id: "salvage_cache", w: 1.65, tier: "Rare", title: "Salvage Surge", desc: "NOW: +" + cacheScrap + " Scrap immediately · RUN: +15% permanent Scrap gain." });
+    pool.push({ kind: "tactical", id: "aux_coolant", w: 1.6, tier: "Rare", title: "Tactical Reinforcements", desc: "NOW: Summon Kestrel-7 escort next wave · RUN: +15% permanent Aux & Drone DMG." });
 
     const isWeaponKind = (k) => k === "primary" || k === "aux" || k === "sig";
     const picks = [];
@@ -2561,6 +2592,7 @@ function drawAlly(c, a, tt) {
     clearMissileQueue(run2); // v0.19.2
     run2.novaCharges = auxLv(run2, "nova");
     if (run2.tacMagnetWave > 0) run2.tacMagnetWave--;
+    if (run2.tacOverclockWaves > 0) run2.tacOverclockWaves--;
     clearActiveBuffs(run2, true);
     run2.pupDropCd = 3.2;
     run2.mini = null; run2.miniSpawned = false; run2.allySpawned = false;
@@ -2648,6 +2680,26 @@ function drawAlly(c, a, tt) {
       const theme = WAVE_THEMES[ti];
       run2.waveTheme = theme.id;
       run2.quota = (run2.mutator === "swarm" || theme.id === "swarm_hive") ? 36 + n * 6 : theme.id === "hero_vanguard" ? 18 + n * 4 : 24 + n * 5;
+      if (run2.tacKestrelNext) {
+        run2.tacKestrelNext = false;
+        run2.ally = { x: run2.w * 0.2, y: run2.h + 40, t: 0, dur: 11, fire: 0.35, pulsed: false, leaving: false, rescue: false };
+        radioMsg(run2, "KESTREL-7", "Reinforcements on station — point-defense barrier online!", "#4de3ff", 3.4);
+      }
+      if (hasMut(run2, "solar_flare")) {
+        const sm = mkEnemy(run2, "msolar", run2.w * 0.5, -48, 0);
+        run2.enemies.push(sm);
+        if (!run2.mini) run2.mini = sm;
+        run2.miniSpawned = true;
+        pop(run2, run2.w / 2, 112, "MINIBOSS: SOLAR LANCE CRUISER", "#ff9b38", 14);
+        radioMsg(run2, "TACTICAL", "Destroy the Solar Lance Cruiser to shut down the flare lanes!", "#ff9b38", 3.6);
+      } else if (hasMut(run2, "laser_grid")) {
+        const pm = mkEnemy(run2, "mprism", run2.w * 0.5, -48, 0);
+        run2.enemies.push(pm);
+        if (!run2.mini) run2.mini = pm;
+        run2.miniSpawned = true;
+        pop(run2, run2.w / 2, 112, "MINIBOSS: PRISM RELAY CARRIER", "#ff4d9e", 14);
+        radioMsg(run2, "TACTICAL", "Destroy the Prism Relay Carrier to take the laser grid offline!", "#ff4d9e", 3.6);
+      }
       run2.flankT = 5;
       run2.astT = theme.id === "asteroid_gauntlet" ? 0.85 : 1.6;
       run2.sideT = theme.id === "crossfire_corridor" ? 1.4 : 2;
@@ -2662,7 +2714,7 @@ function drawAlly(c, a, tt) {
   const RUN_SAVE_KEY = "starfall_run_v1";
   const RUN_NUM_FIELDS = ["wave", "score", "scrap", "scrapEarned", "dataKeys", "starCores", "threatLv", "primaryLv", "sigLv", "hull", "maxHull", "shield", "maxShield",
     "baseHull", "baseShield", "baseSpeed", "baseCrit", "dmgBoost", "overcharge", "shopRerolls", "mutIdx", "lastMut", "quota",
-    "vexCount", "allyCd", "rescueWave", "rescueCount", "magnet", "regen", "speed", "blastMul", "tacFire", "tacCritMul", "tacAuxRate", "tacMagnetWave", "droneMul", "crit", "critMul", "coreLv", "auxSlots"];
+    "vexCount", "allyCd", "rescueWave", "rescueCount", "magnet", "regen", "speed", "blastMul", "tacFire", "tacCritMul", "tacAuxRate", "tacAuxDmg", "tacScrap", "tacOverclockWaves", "tacKestrelNext", "tacMagnetWave", "droneMul", "crit", "critMul", "coreLv", "auxSlots"];
   const saveRunCheckpoint = (forceMode) => {
     try {
       if (!run || run.dead || run.dying) return;
@@ -2825,25 +2877,26 @@ function drawAlly(c, a, tt) {
       run2.core = card.id; recompute(run2);
     } else if (card.kind === "tactical") {
       if (card.id === "field_repair") {
-        run2.hull = Math.min(run2.maxHull, run2.hull + Math.round(run2.maxHull * 0.40));
+        run2.baseHull = Math.round(run2.baseHull * 1.12);
+        recompute(run2);
+        run2.hull = Math.min(run2.maxHull, run2.hull + Math.round(run2.maxHull * 0.50));
+      } else if (card.id === "tac_tune") {
+        run2.tacOverclockWaves = Math.max(run2.tacOverclockWaves || 0, 0) + 3; // decremented at startWave -> active for next 2 waves
+        run2.tacFire = (run2.tacFire || 0) + 1;
+        recompute(run2);
       } else if (card.id === "shield_overcharge") {
-        run2.baseShield = Math.round(run2.baseShield * 1.15);
+        run2.baseShield += 25;
         recompute(run2);
         run2.shield = run2.maxShield;
+        run2.kestrelBarrier = Math.min(3, (run2.kestrelBarrier || 0) + 1);
       } else if (card.id === "salvage_cache") {
-        const bonus = 28 + run2.wave * 6;
+        const bonus = Math.min(78, 40 + run2.wave * 4);
         run2.scrap += bonus;
         run2.scrapEarned = (run2.scrapEarned || 0) + bonus;
-        run2.tacMagnetWave = 2; // decremented at startWave -> active for full next wave
-      } else if (card.id === "tac_tune") {
-        run2.tacFire = (run2.tacFire || 0) + 1;
-        run2.tacCritMul = (run2.tacCritMul || 0) + 1;
-        recompute(run2);
+        run2.tacScrap = (run2.tacScrap || 0) + 1;
       } else if (card.id === "aux_coolant") {
-        run2.tacAuxRate = (run2.tacAuxRate || 0) + 1;
-        run2.baseHull += 10;
-        recompute(run2);
-        run2.hull = Math.min(run2.maxHull, run2.hull + 10);
+        run2.tacAuxDmg = (run2.tacAuxDmg || 0) + 1;
+        run2.tacKestrelNext = true;
       }
     } else if (card.id === "hull") {
       run2.pas.hull++;
@@ -2951,7 +3004,7 @@ function drawAlly(c, a, tt) {
     run2.pops.push({ x, y, text, color, life: 0.9, size: size2 });
   };
   const SCRAP_DROP_MUL = 0.1; // v0.8 was 0.5
-  const scrapMul = (run2) => diffOf().reward * (1 + 0.1 * tsum("scrap", "scrap2", "scrap3") + 0.2 * (save.tech.apex_salvage || 0)) * (1 + 0.2 * (run2.threatLv || 0)) * (hasMut(run2, "bounty") ? 1.4 : 1) * (run2.core === "salvage" ? 1.5 : 1);
+  const scrapMul = (run2) => diffOf().reward * (1 + 0.1 * tsum("scrap", "scrap2", "scrap3") + 0.2 * (save.tech.apex_salvage || 0) + 0.15 * (run2.tacScrap || 0)) * (1 + 0.2 * (run2.threatLv || 0)) * (hasMut(run2, "bounty") ? 1.4 : 1) * (run2.core === "salvage" ? 1.5 : 1);
   const sigLvOf = (run2, id) => (run2 && run2.sig === id ? (run2.sigLv || 0) : 0);
   const auxLv = (run2, id) => { if (id === "nova" || id === "drones") return sigLvOf(run2, id); const a = run2.aux.find((x) => x.id === id); return a ? a.lv : 0; };
   const clearActiveBuffs = (run2, clearPickups) => {
@@ -2982,7 +3035,7 @@ function drawAlly(c, a, tt) {
     if (run2.bioCells.length >= 4) return;
     run2.bioCells.push({ x, y, vy: 54, t: 0 });
   };
-  const rateMulOf = (run2) => (1 + 0.06 * tsum("rate", "rate2")) * (1 + 0.08 * (run2.tacFire || 0)) * ((run2.coreLv || 0) >= 2 ? 1.1 : 1) * (run2.core === "overclock" ? 1.3 : 1) * (run2.core === "aegis" ? 0.85 : 1) * (run2.pu.overdrive > 0 ? 1.65 : 1) * (run2.sig === "phase" && (run2.flowStacks || 0) > 0 ? (1 + (0.25 / 30) * Math.min(30, run2.flowStacks)) : 1);
+  const rateMulOf = (run2) => (1 + 0.06 * tsum("rate", "rate2")) * (1 + 0.06 * (run2.tacFire || 0)) * ((run2.tacOverclockWaves || 0) > 0 ? 1.30 : 1) * ((run2.coreLv || 0) >= 2 ? 1.1 : 1) * (run2.core === "overclock" ? 1.3 : 1) * (run2.core === "aegis" ? 0.85 : 1) * (run2.pu.overdrive > 0 ? 1.65 : 1) * (run2.sig === "phase" && (run2.flowStacks || 0) > 0 ? (1 + (0.25 / 30) * Math.min(30, run2.flowStacks)) : 1);
   const recompute = (run2) => {
     const hullFrac = run2.hull / Math.max(1, run2.maxHull);
     let mh = run2.baseHull;
@@ -3110,7 +3163,7 @@ function drawAlly(c, a, tt) {
       if (!e.vexDefeat) beginVexDefeat(run2, e);
       return;
     }
-    const isMini = !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier");
+    const isMini = !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier" || e.kind === "msolar" || e.kind === "mprism");
     const isVex = e.kind === "vex";
     const big = e.kind === "boss" || isMini || isVex || e.kind === "elite" || e.kind === "gunship" || e.kind === "splitter";
     const col = e.kind === "asteroid" ? "#b9ad9c" : e.kind === "boss" ? "#ff7bd5" : "#ffb347";
@@ -3163,6 +3216,17 @@ function drawAlly(c, a, tt) {
           dropCore(run2, e.x + 14, e.y, 1);
           pop(run2, e.x, e.y - 46, "+1 ✦ STAR CORE", "#e879f9", 14);
         }
+      }
+      if (e.kind === "msolar") {
+        run2.solarFlares = [];
+        dropScrap(run2, e.x, e.y, 18);
+        pop(run2, run2.w * 0.5, 130, "SOLAR LANCE DESTROYED!", "#ffd24c", 15);
+        sfx("triangle", 520, 140, 0.35, 0.09);
+      } else if (e.kind === "mprism") {
+        run2.orbitalLasers = [];
+        dropScrap(run2, e.x, e.y, 18);
+        pop(run2, run2.w * 0.5, 130, "LASER GRID OFFLINE!", "#7fe8ff", 15);
+        sfx("triangle", 640, 160, 0.35, 0.09);
       }
       pop(run2, e.x, e.y - 30, "DATA KEY!", "#ffd24c", 15);
     }
@@ -3613,6 +3677,12 @@ function drawAlly(c, a, tt) {
       case "mcarrier":
         base.hp = 320 * hpS; base.vy = 40; base.r = 28; base.score = 650; base.scrap = 14; base.elite = true; base.dmg = 24; base.fire = 1.5; base.fire2 = 3.6; base.warpIn = 0.9; base.label = "CARRIER CORVETTE";
         break;
+      case "msolar":
+        base.hp = 260 * hpS; base.vy = 44; base.r = 28; base.score = 680; base.scrap = 16; base.elite = true; base.dmg = 24; base.fire = 1.55; base.armor = 0.08; base.warpIn = 0.85; base.label = "SOLAR LANCE CRUISER";
+        break;
+      case "mprism":
+        base.hp = 250 * hpS; base.vy = 44; base.r = 28; base.score = 680; base.scrap = 16; base.elite = true; base.dmg = 24; base.fire = 1.6; base.shielded = true; base.maxShieldHp = Math.round(base.hp * 0.35); base.shieldHp = base.maxShieldHp; base.sRegen = 0; base.warpIn = 0.85; base.label = "PRISM RELAY CARRIER";
+        break;
       case "vex": {
         // v0.6+: Vex scales mainly with THIS run (wave + current build power);
         // career experience is a capped bonus that fades in as the run goes deeper.
@@ -3655,7 +3725,7 @@ function drawAlly(c, a, tt) {
     if (n >= 9 && (kind === "gunship" || kind === "elite" || kind === "bombardier" || kind === "bulwark" || kind === "bomber" || kind === "mfrigate" || kind === "mcruiser" || kind === "mcarrier")) {
       base.armor = Math.min(0.28, (n - 8) * 0.025);
     }
-    const heroEligible = !(opts && opts.noHero) && !["asteroid", "boss", "turret", "vex", "mfrigate", "mcruiser", "mcarrier", "frag", "pod", "sdrone"].includes(kind);
+    const heroEligible = !(opts && opts.noHero) && !["asteroid", "boss", "turret", "vex", "mfrigate", "mcruiser", "mcarrier", "msolar", "mprism", "frag", "pod", "sdrone"].includes(kind);
     const isHeroWave = run2.waveTheme === "hero_vanguard";
     const maxWaveHeroes = isHeroWave ? (n >= 8 ? 3 : 2) : (n >= 6 ? 2 : 1);
     const activeHeroes = run2.enemies.filter((x) => x.hp > 0 && x.hero).length;
@@ -4132,15 +4202,16 @@ function drawAlly(c, a, tt) {
       }
     }
     run2.mines = run2.mines.filter((m) => m.life > 0 && !m.detonated && (m.hp === undefined || m.hp > 0));
-    // v0.23 New Environmental Wave Types: Solar Flare Lanes, Minefield Drift, Orbital Laser Grid
-    if (hasMut(run2, "solar_flare") && !run2.clearPhase && run2.mutator !== "boss") {
+    // v0.25 Environmental Hazards tied to killable miniboss emitters (msolar / mprism)
+    const solarEmitter = hasMut(run2, "solar_flare") ? run2.enemies.find((e) => e.hp > 0 && e.kind === "msolar") : null;
+    if (solarEmitter && !run2.clearPhase && run2.mutator !== "boss") {
       run2.flareCd = (run2.flareCd === undefined ? 2.4 : run2.flareCd) - dt;
       if (run2.flareCd <= 0 && run2.solarFlares.length < 3) {
         run2.flareCd = Math.max(2.6, 4.3 - Math.min(1.2, run2.wave * 0.07) - (run2.threatLv || 0) * 0.15);
         const cnt = run2.wave >= 6 || (run2.threatLv || 0) >= 2 ? 2 : 1;
         for (let k = 0; k < cnt; k++) {
           const fx = k === 0 ? clamp(run2.px + rnd(-65, 65), 48, run2.w - 48) : rnd(48, run2.w - 48);
-          run2.solarFlares.push({ x: fx, w: 62, t: 0, warn: 1.2, dur: 1.05 });
+          run2.solarFlares.push({ x: fx, w: 62, t: 0, warn: 1.2, dur: 1.05, emitter: solarEmitter });
         }
         sfx("sine", 320, 680, 0.28, 0.04);
       }
@@ -4159,7 +4230,8 @@ function drawAlly(c, a, tt) {
         run2.mines.push({ x: rnd(32, run2.w - 32), y: -16, vx: rnd(-18, 18), vy: rnd(56, 86), r: 12, hp: 16 + run2.wave * 2, life: 13, arm: 0.35, shrapnel: true, prox: true, proxR: 88, amber: true });
       }
     }
-    if (hasMut(run2, "laser_grid") && !run2.clearPhase && run2.mutator !== "boss") {
+    const prismEmitter = hasMut(run2, "laser_grid") ? run2.enemies.find((e) => e.hp > 0 && e.kind === "mprism") : null;
+    if (prismEmitter && !run2.clearPhase && run2.mutator !== "boss") {
       run2.laserGridCd = (run2.laserGridCd === undefined ? 2.4 : run2.laserGridCd) - dt;
       if (run2.laserGridCd <= 0 && run2.orbitalLasers.length < 3) {
         run2.laserGridCd = Math.max(2.2, 3.7 - Math.min(1.0, run2.wave * 0.06) - (run2.threatLv || 0) * 0.14);
@@ -4168,10 +4240,10 @@ function drawAlly(c, a, tt) {
           const fromL = Math.random() < 0.5;
           const y1 = rnd(run2.h * 0.22, run2.h * 0.58);
           const y2 = rnd(run2.h * 0.42, run2.h * 0.84);
-          run2.orbitalLasers.push({ x1: fromL ? 0 : run2.w, y1, x2: fromL ? run2.w : 0, y2, t: 0, warn: 1.15, dur: 0.45, w: 10 });
+          run2.orbitalLasers.push({ x1: fromL ? 0 : run2.w, y1, x2: fromL ? run2.w : 0, y2, t: 0, warn: 1.15, dur: 0.45, w: 10, emitter: prismEmitter });
         } else {
           const gy = clamp(run2.py + rnd(-75, 45), run2.h * 0.32, run2.h * 0.84);
-          run2.orbitalLasers.push({ x1: 0, y1: gy, x2: run2.w, y2: gy, t: 0, warn: 1.15, dur: 0.45, w: 10 });
+          run2.orbitalLasers.push({ x1: 0, y1: gy, x2: run2.w, y2: gy, t: 0, warn: 1.15, dur: 0.45, w: 10, emitter: prismEmitter });
         }
         sfx("sine", 980, 1480, 0.18, 0.035);
       }
@@ -4426,14 +4498,29 @@ function drawAlly(c, a, tt) {
     const useP1 = phase === 1 || phase === 3;
     const useP2 = phase === 2 || phase === 3;
     const fast = (desp ? 0.58 : phase === 3 ? 0.72 : 1) * mkCad;
+        const clampLowerArc = (ang, pad = 0.08 * Math.PI) => {
+      let a = ((ang % TAU) + TAU) % TAU;
+      if (a > Math.PI) a = a > 1.5 * Math.PI ? pad : Math.PI - pad;
+      return clamp(a, pad, Math.PI - pad);
+    };
     // v0.23 Relentless Low-HP Boss Bullet Hell layer (Phase 3 + <18% HP desperation surge)
-    if (phase === 3 && b.state !== "blink" && !b.sweeping) {
+    if (phase === 3 && b.state !== "blink" && !b.sweeping && !(b.btype === "prism" && run2.rotBeams.length > 0)) {
       b.bhCd = (b.bhCd === undefined ? 0.85 : b.bhCd) - dt / diffOf().fire;
       if (b.bhCd <= 0) {
-        b.bhCd = (desp ? 0.52 : 0.78) * mkCad;
+        b.bhCd = (desp ? 0.52 : 0.78) * mkCad * (b.btype === "prism" ? 1.25 : 1);
         b.bhSeq = (b.bhSeq || 0) + 1;
         b.bhAng = (b.bhAng || 0) + (desp ? 0.36 : 0.44);
-        if (b.bhSeq % 3 === 0) {
+        if (b.btype === "prism") {
+          // v0.25 Prism Sentinel: restrict low-HP bullet hell to lower 180° hemisphere below boss
+          const arms = desp ? 8 : 6;
+          const gapAng = clampLowerArc(aim(run2, b.x, b.y) + (b.bhSeq % 2 === 0 ? 0.38 : -0.38));
+          const sweepOff = Math.sin(b.bhAng) * 0.14;
+          for (let k = 0; k < arms; k++) {
+            const a = clampLowerArc(0.10 * Math.PI + (k / Math.max(1, arms - 1)) * 0.80 * Math.PI + sweepOff);
+            if (Math.abs(a - gapAng) < 0.24) continue;
+            eShoot(run2, b.x, b.y + 10, a, spd * (desp ? 0.86 : 0.80), 11);
+          }
+        } else if (b.bhSeq % 3 === 0) {
           // Staggered radial curtain with a readable safe gap toward player flank
           const arms = desp ? 12 : 10;
           const gapAng = aim(run2, b.x, b.y) + (b.bhSeq % 2 === 0 ? 0.42 : -0.42);
@@ -4451,13 +4538,12 @@ function drawAlly(c, a, tt) {
           }
           if (desp && b.bhSeq % 2 === 0) {
             const pa = aim(run2, b.x, b.y);
-            for (let k = -1; k <= 1; k++) eShoot(run2, b.x, b.y + 16, pa + k * 0.19, spd * 1.02, 11);
+            for (let k = -1; k <= 1; k++) eShoot(run2, b.x, b.y + 12, pa + k * 0.16, spd * 1.02, 11);
           }
         }
       }
     }
     b.spin += dt * (0.55 + phase * 0.2);
-
     if (b.btype === "dread") {
       // Boss 1: Ironclad Dreadnought — Figure-8 siege patrol + periodic forward siege press
       b.siegeCd = (b.siegeCd === undefined ? 8.5 : b.siegeCd) - dt;
@@ -4651,33 +4737,41 @@ function drawAlly(c, a, tt) {
         if (b.st <= 0) {
           b.x = b.tx; b.y = b.ty; b.state = "fight"; b.st = (phase === 3 ? 2.1 : 2.6) * mkCad;
           burst(run2, b.x, b.y, "#7fd4ff", 12, 150, 0.4, 3);
-          const n = phase === 3 ? 12 : 10;
-          const off = rnd(0, TAU / n);
-          for (let k = 0; k < n; k++) eShoot(run2, b.x, b.y, k * TAU / n + off, spd * 0.94, 11);
-          const aa = aim(run2, b.x, b.y);
-          for (let k = -1; k <= 1; k++) eShoot(run2, b.x, b.y, aa + k * 0.2, spd * 1.05, 11);
+          // v0.25: lower-180° arrival fan (no upward/corner-trap shots)
+          const n = phase === 3 ? 8 : 7;
+          for (let k = 0; k < n; k++) {
+            const ang = clampLowerArc(0.08 * Math.PI + (k / Math.max(1, n - 1)) * 0.84 * Math.PI);
+            eShoot(run2, b.x, b.y + 8, ang, spd * 0.92, 11);
+          }
+          const aa = clampLowerArc(aim(run2, b.x, b.y));
+          for (let k = -1; k <= 1; k++) eShoot(run2, b.x, b.y + 8, clampLowerArc(aa + k * 0.18), spd * 1.02, 11);
         }
       } else if (b.state === "fight") {
         b.x = clamp(b.x + Math.cos(b.t * 1.35) * 44 * dt, 78, run2.w - 78);
         b.y = clamp(b.y + Math.sin(b.t * 2.7) * 28 * dt, 108, 255);
       }
       if (b.state !== "blink") {
+        const beamsHot = run2.rotBeams.length > 0;
         b.fire4 = (b.fire4 === undefined ? 1.8 : b.fire4) - dt / diffOf().fire;
         if (b.fire4 <= 0) {
-          b.fire4 = (phase === 3 ? 1.65 : phase === 2 ? 2.05 : 2.35) * mkCad;
-          const a = aim(run2, b.x, b.y);
+          b.fire4 = (phase === 3 ? 1.65 : phase === 2 ? 2.05 : 2.35) * mkCad * (beamsHot ? 1.65 : 1);
+          const a = clampLowerArc(aim(run2, b.x, b.y));
           for (const sd of [-1, 1]) {
             const ox = sd * 34;
-            for (let k = -1; k <= 1; k++) eShoot(run2, b.x + ox, b.y + 8, a + sd * 0.14 + k * 0.18, spd * 0.88, 11);
+            if (beamsHot) {
+              eShoot(run2, b.x + ox, b.y + 8, clampLowerArc(a + sd * 0.12), spd * 0.84, 11);
+            } else {
+              for (let k = -1; k <= 1; k++) eShoot(run2, b.x + ox, b.y + 8, clampLowerArc(a + sd * 0.14 + k * 0.18), spd * 0.88, 11);
+            }
           }
         }
-        if (useP1 && run2.rotBeams.length === 0) {
+        if (useP1 && !beamsHot) {
           run2.teleCd -= dt / diffOf().fire;
           if (run2.teleCd <= 0) {
-            const a = aim(run2, b.x, b.y);
+            const a = clampLowerArc(aim(run2, b.x, b.y));
             if (phase === 3) {
-              run2.tele.push({ x: b.x, y: b.y, follow: b, ang: a - 0.22, w: 14, t: 0.95, lock: 0.32, track: false, lance: true });
-              run2.tele.push({ x: b.x, y: b.y, follow: b, ang: a + 0.22, w: 14, t: 0.95, lock: 0.32, track: false, lance: true });
+              run2.tele.push({ x: b.x, y: b.y, follow: b, ang: clampLowerArc(a - 0.22), w: 14, t: 0.95, lock: 0.32, track: false, lance: true });
+              run2.tele.push({ x: b.x, y: b.y, follow: b, ang: clampLowerArc(a + 0.22), w: 14, t: 0.95, lock: 0.32, track: false, lance: true });
             } else {
               run2.tele.push({ x: b.x, y: b.y, follow: b, ang: a, w: 16, t: 1.0, lock: 0.35, track: true, lance: true });
             }
@@ -4687,7 +4781,7 @@ function drawAlly(c, a, tt) {
         }
         if (useP2) {
           b.fire2 -= dt / diffOf().fire;
-          if (b.fire2 <= 0 && run2.rotBeams.length === 0) {
+          if (b.fire2 <= 0 && !beamsHot) {
             b.x = run2.w * 0.5; b.y = 148;
             const warnT = phase === 3 ? 0.92 : 1.1;
             const durT = phase === 3 ? rnd(3.6, 4.3) : rnd(3.2, 3.8);
@@ -4702,10 +4796,14 @@ function drawAlly(c, a, tt) {
           }
           b.fire3 -= dt / diffOf().fire;
           if (b.fire3 <= 0 && !run2.rotBeams.some((rb) => rb.t <= rb.warn)) {
-            b.fire3 = (phase === 3 ? 1.85 : 2.25) * mkCad;
-            b.shardA = (b.shardA || 0) + rnd(0.55, 0.95);
-            const sc = phase === 3 ? 8 : 7;
-            for (let k = 0; k < sc; k++) eShoot(run2, b.x, b.y, b.shardA + (k - (sc - 1) / 2) * 0.25, spd * 0.78, 11);
+            b.fire3 = (phase === 3 ? 1.85 : 2.25) * mkCad * (beamsHot ? 1.55 : 1);
+            b.shardPhase = (b.shardPhase || 0) + 0.85;
+            const centerA = Math.PI * 0.5 + Math.sin(b.shardPhase) * 0.28 * Math.PI;
+            const sc = beamsHot ? 4 : (phase === 3 ? 7 : 6);
+            for (let k = 0; k < sc; k++) {
+              const ang = clampLowerArc(centerA + (k - (sc - 1) / 2) * 0.22);
+              eShoot(run2, b.x, b.y + 8, ang, spd * 0.78, 11);
+            }
           }
         }
       }
@@ -5119,7 +5217,7 @@ function drawAlly(c, a, tt) {
     }
     const combo = activeAuxCombo(run2);
     const comboId = combo ? combo.id : "";
-    const auxBonus = run2.featuredId === "aux_surge" ? 1.18 : 1;
+    const auxBonus = run2.featuredId === "aux_surge" ? 1.18 : 1 * (1 + 0.15 * (run2.tacAuxDmg || 0));
     if (run2.sig === "phase") {
       run2.flowFlash = Math.max(0, (run2.flowFlash || 0) - dt);
       if (run2.clearPhase || run2.intro > 0) {
@@ -5241,7 +5339,7 @@ function drawAlly(c, a, tt) {
       d.cd = dIv / auxRateMul;
       const a = Math.atan2(best.y - dy, best.x - dx);
       const isSync = hasDroneSync && i === 0 && ((run2.droneSalvoCount = (run2.droneSalvoCount || 0) + 1) % 4 === 0);
-      const r = rollDmg(run2, 6.5 * (1 + (dl >= 4 ? 0.30 : 0) + (dl >= 5 ? 0.25 : 0)) * run2.droneMul * (isSync ? 1.45 : 1));
+      const r = rollDmg(run2, 6.5 * (1 + (dl >= 4 ? 0.30 : 0) + (dl >= 5 ? 0.25 : 0)) * run2.droneMul * (1 + 0.15 * (run2.tacAuxDmg || 0)) * (isSync ? 1.45 : 1));
       if (isSync) {
         const pxOff = -Math.sin(a) * 5, pyOff = Math.cos(a) * 5;
         run2.pshots.push({ x: dx + pxOff, y: dy + pyOff, vx: Math.cos(a - 0.05) * 630, vy: Math.sin(a - 0.05) * 630, dmg: r.d * 0.65, r: 3.4, pierce: 0, crit: r.crit, primary: "drone", plv: 4 });
@@ -6120,6 +6218,29 @@ function drawAlly(c, a, tt) {
           if (e.fire2 <= 0 && run2.enemies.length < 18) {
             e.fire2 = 3.4;
             for (const sd of [-1, 1]) { const dr = mkEnemy(run2, "sdrone", e.x + sd * 18, e.y + 14, sd * 30); run2.enemies.push(dr); }
+          }
+          break;
+        }
+        case "msolar": {
+          if (e.y < run2.h * 0.19) e.y += e.vy * edt;
+          else e.x = clamp(e.x + Math.sin(e.t * 0.85) * 90 * edt, 46, run2.w - 46);
+          e.fire -= edt / diffOf().fire;
+          if (e.fire <= 0) {
+            e.fire = 1.7;
+            const a = aim(run2, e.x, e.y + 10);
+            for (let k = -1; k <= 1; k++) eShoot(run2, e.x + k * 14, e.y + 14, a + k * 0.18, eShotSpd(run2, 215), 11);
+          }
+          break;
+        }
+        case "mprism": {
+          if (e.y < run2.h * 0.19) e.y += e.vy * edt;
+          else e.x = clamp(e.x + Math.sin(e.t * 0.78) * 92 * edt, 46, run2.w - 46);
+          e.fire -= edt / diffOf().fire;
+          if (e.fire <= 0) {
+            e.fire = 1.75;
+            const a = aim(run2, e.x, e.y + 10);
+            eShoot(run2, e.x - 14, e.y + 12, a - 0.14, eShotSpd(run2, 210), 11);
+            eShoot(run2, e.x + 14, e.y + 12, a + 0.14, eShotSpd(run2, 210), 11);
           }
           break;
         }
@@ -7280,8 +7401,23 @@ function drawAlly(c, a, tt) {
       }
     }
     for (const dc of run2.vexDecoys) {
-      c.save(); c.globalAlpha = 0.55;
-      drawEnemy(c, { kind: "rival", x: dc.x, y: dc.y, r: 22, hp: 1, maxHp: 1, flash: 0, phase: 1, shieldOn: false, t: tt }, tt);
+      const holoA = 0.68 + 0.16 * Math.sin(tt * 14 + dc.x * 0.1);
+      const jitterX = Math.sin(tt * 38 + dc.y) > 0.75 ? (Math.sin(tt * 71) * 2.5) : 0;
+      c.save();
+      c.globalAlpha = holoA;
+      drawEnemy(c, { kind: "vex", x: dc.x + jitterX, y: dc.y, r: 24, hp: 1, maxHp: 1, flash: 0, vphase: 1, pShield: 0, t: tt }, tt);
+      // Holographic cyan/magenta shimmer ring & scanlines (zero shadowBlur)
+      c.strokeStyle = Math.floor(tt * 10) % 2 === 0 ? "rgba(56,189,248,0.85)" : "rgba(255,77,158,0.85)";
+      c.lineWidth = 2;
+      c.setLineDash([7, 5]);
+      c.beginPath(); c.arc(dc.x, dc.y, 31 + Math.sin(tt * 12) * 2, 0, TAU); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = "rgba(56,189,248,0.38)";
+      for (let sy = -18; sy <= 18; sy += 9) c.fillRect(dc.x - 18, dc.y + sy + ((tt * 32) % 9) - 4, 36, 1.5);
+      c.textAlign = "center";
+      c.font = "bold 8.5px sans-serif";
+      c.fillStyle = "#7fe8ff";
+      c.fillText("HOLO", dc.x, dc.y - 34);
       c.restore();
     }
     for (const tl of run2.tele) {
@@ -7469,6 +7605,13 @@ function drawAlly(c, a, tt) {
     // ── LAYER 7: Environmental Wave Hazards, Enemy Projectiles & Boss Beams (ALWAYS ON TOP!) ──
     for (const fl of run2.solarFlares) {
       const hot = fl.t > fl.warn;
+      if (fl.emitter && fl.emitter.hp > 0) {
+        c.strokeStyle = hot ? "rgba(255,190,70,0.62)" : "rgba(255,170,60,0.34)";
+        c.lineWidth = hot ? 2.4 : 1.5;
+        c.setLineDash([6, 6]);
+        c.beginPath(); c.moveTo(fl.emitter.x, fl.emitter.y); c.lineTo(fl.x, 62); c.stroke();
+        c.setLineDash([]);
+      }
       if (!hot) {
         const pulse = 0.35 + 0.45 * Math.abs(Math.sin(tt * 14));
         c.fillStyle = "rgba(255,155,40," + (pulse * 0.22).toFixed(2) + ")";
@@ -7485,6 +7628,16 @@ function drawAlly(c, a, tt) {
     }
     for (const ol of run2.orbitalLasers) {
       const hot = ol.t > ol.warn;
+      if (ol.emitter && ol.emitter.hp > 0) {
+        c.strokeStyle = hot ? "rgba(255,77,158,0.52)" : "rgba(127,232,255,0.28)";
+        c.lineWidth = 1.4;
+        c.setLineDash([5, 6]);
+        c.beginPath();
+        c.moveTo(ol.emitter.x, ol.emitter.y); c.lineTo(ol.x1, ol.y1);
+        c.moveTo(ol.emitter.x, ol.emitter.y); c.lineTo(ol.x2, ol.y2);
+        c.stroke();
+        c.setLineDash([]);
+      }
       c.fillStyle = hot ? "#ff4d9e" : "#7fe8ff";
       c.beginPath(); c.arc(ol.x1, ol.y1, 7, 0, TAU); c.arc(ol.x2, ol.y2, 7, 0, TAU); c.fill();
       if (!hot) {
@@ -7624,6 +7777,22 @@ function drawAlly(c, a, tt) {
     if (coresDiscovered(save, run2)) {
       c.fillStyle = "#e879f9";
       c.fillText("✦ " + run2.starCores, curLx, curY);
+    }
+    if (!save.musicMuted && activeTrackKey) {
+      const mLabel = "♪ " + activeTrackKey;
+      c.save();
+      c.font = "600 9.5px sans-serif";
+      const tw = Math.ceil(c.measureText(mLabel).width);
+      const pw = tw + 12, ph = 14, px = w - 8 - pw, py = 40;
+      c.fillStyle = "rgba(8,14,34,0.72)";
+      c.fillRect(px, py, pw, ph);
+      c.strokeStyle = "rgba(120,180,255,0.26)";
+      c.lineWidth = 1;
+      c.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
+      c.textAlign = "right";
+      c.fillStyle = "#9fb8e6";
+      c.fillText(mLabel, w - 14, py + 10.5);
+      c.restore();
     }
     {
       const act = COMBAT_BUFF_IDS.filter((k) => run2.pu[k] > 0);
@@ -7817,6 +7986,16 @@ function drawAlly(c, a, tt) {
     let raf = 0;
     let last = performance.now();
     let attrT = 0;
+    resetLoopClock = () => { last = performance.now(); };
+    forceRenderNow = () => {
+      const cv = canvas;
+      if (!cv) return;
+      const c = cv.getContext("2d");
+      if (!c) return;
+      const m = mode;
+      const inRun = m === "play" || m === "draft" || m === "pause" || m === "over";
+      render(c, inRun ? run : null, size.w, size.h, attrT, m === "splash" ? "splash" : (m === "hangar" || m === "tech" || m === "stats"));
+    };
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(Math.max((now - last) / 1e3, 0), 0.05);
@@ -7880,7 +8059,7 @@ function drawAlly(c, a, tt) {
     run2.drag.lx = p.x;
     run2.drag.ly = p.y;
     run2.px = clamp(run2.px, 16, run2.w - 16);
-    run2.py = clamp(run2.py, 60, run2.h - 30);
+    run2.py = clamp(run2.py, 60, run2.h - 42);
   };
   const onUp = (e) => {
     const run2 = run;
@@ -8225,9 +8404,13 @@ function drawAlly(c, a, tt) {
     } catch (_e) {}
   };
   const onFullscreenChange = () => {
+    clearDrag();
+    resetLoopClock();
     renderUI();
-    measure();
-    window.setTimeout(measure, 250);
+    measure(true);
+    requestAnimationFrame(() => measure(true));
+    window.setTimeout(() => measure(true), 80);
+    window.setTimeout(() => measure(true), 280);
   };
   function renderUI() {
     const prevEl = ui.firstElementChild;
@@ -8346,11 +8529,19 @@ function drawAlly(c, a, tt) {
         inner.appendChild(h("p", "sub", "Tap any equipped slot above to inspect & compare. Pick one upgrade below."));
         const list = h("div", "stack");
         draft.forEach((c) => {
-          const b = h("button", "card pick tier-" + c.tier.toLowerCase());
+          const b = h("button", "card pick kind-" + c.kind + " tier-" + c.tier.toLowerCase());
           b.type = "button";
           const top = h("div", "row"); top.appendChild(h("span", "picktitle", c.title));
-          const tag = c.kind === "primary" ? "Primary" : c.kind === "aux" ? "Aux" : c.kind === "core" ? "Core" : c.kind === "sig" ? "Signature" : c.kind === "tactical" ? "Tactical" : "Passive";
-          top.appendChild(h("span", "tier", tag + " \u00B7 " + c.tier));
+          let badgeTxt;
+          if (c.kind === "primary") {
+            badgeTxt = c.id === run.primary
+              ? "PRIMARY \u00B7 LV " + run.primaryLv + "\u2192" + Math.min(primaryCap(), run.primaryLv + 1)
+              : "NEW PRIMARY";
+          } else {
+            const tag = c.kind === "aux" ? "AUX" : c.kind === "core" ? "CORE" : c.kind === "sig" ? "SIGNATURE" : c.kind === "tactical" ? "TACTICAL" : "PASSIVE";
+            badgeTxt = tag + " \u00B7 " + c.tier;
+          }
+          top.appendChild(h("span", "tier kind-badge-" + c.kind, badgeTxt));
           b.appendChild(top); b.appendChild(h("div", "desc", c.desc));
           if (c.kind === "aux") {
             const cp = comboPreviewFor(run, c.id);
@@ -9060,24 +9251,32 @@ function drawAlly(c, a, tt) {
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
-  canvas.addEventListener("pointercancel", onUp);
+  canvas.addEventListener("pointercancel", clearDrag);
+  canvas.addEventListener("lostpointercapture", clearDrag);
+  canvas.addEventListener("touchstart", (e) => { if (mode === "play") e.preventDefault(); }, { passive: false });
+  canvas.addEventListener("touchmove", (e) => { if (mode === "play") e.preventDefault(); }, { passive: false });
+  canvas.addEventListener("touchcancel", clearDrag, { passive: true });
+  window.addEventListener("blur", clearDrag);
   document.addEventListener("fullscreenchange", onFullscreenChange);
   document.addEventListener("webkitfullscreenchange", onFullscreenChange);
-  window.addEventListener("resize", measure);
-  window.addEventListener("orientationchange", () => window.setTimeout(measure, 200));
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", measure);
+  window.addEventListener("resize", () => measure(false));
+  window.addEventListener("orientationchange", () => { clearDrag(); window.setTimeout(() => measure(true), 180); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => measure(false));
   document.addEventListener("visibilitychange", () => {
+    clearDrag();
     if (document.hidden) {
       suspendAudioAndMusic();
       if (mode === "play") setMode("pause");
       saveRunCheckpoint();
     } else {
+      resetLoopClock();
       resumeAudioAndMusic();
+      requestAnimationFrame(() => measure(true));
     }
   });
-  window.addEventListener("pagehide", () => { suspendAudioAndMusic(); saveRunCheckpoint(); });
-  document.addEventListener("freeze", () => { suspendAudioAndMusic(); saveRunCheckpoint(); });
-  window.addEventListener("pageshow", () => { if (!document.hidden) resumeAudioAndMusic(); });
+  window.addEventListener("pagehide", () => { clearDrag(); suspendAudioAndMusic(); saveRunCheckpoint(); });
+  document.addEventListener("freeze", () => { clearDrag(); suspendAudioAndMusic(); saveRunCheckpoint(); });
+  window.addEventListener("pageshow", () => { clearDrag(); if (!document.hidden) { resetLoopClock(); resumeAudioAndMusic(); measure(true); } });
   measure();
   window.setTimeout(measure, 300);
   if (window.ResizeObserver) {

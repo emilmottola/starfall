@@ -498,3 +498,52 @@ body.game-page.run-active #site-rail { display: none !important; }
 .tm-pct { font-size: 11px; font-weight: 700; color: #5dffc2; }
 .tm-desc { font-size: 10.5px; color: #a5b4cf; margin-top: 3px; line-height: 1.28; }
 .threat-mod.on .tm-desc { color: #e9d5ff; }
+
+
+/* v0.25 Distinct Category Color Coding for Between-Wave Draft Cards */
+.pick { border: 1px solid #333b4a; border-left: 5px solid #4c8dff; }
+.pick .tier { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.45px; white-space: nowrap; }
+
+.pick.kind-primary { border-color: rgba(251, 191, 36, 0.55); border-left: 5px solid #fbbf24; background: #261d0b; }
+.pick.kind-primary .picktitle { color: #fde68a; }
+.pick.kind-primary .tier { background: #fbbf24; color: #170f02; }
+
+.pick.kind-aux { border-color: rgba(56, 189, 248, 0.42); border-left: 5px solid #38bdf8; background: #0d1e2b; }
+.pick.kind-aux .picktitle { color: #bae6fd; }
+.pick.kind-aux .tier { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.48); }
+
+.pick.kind-passive { border-color: rgba(52, 211, 153, 0.38); border-left: 5px solid #34d399; background: #0d221b; }
+.pick.kind-passive .picktitle { color: #a7f3d0; }
+.pick.kind-passive .tier { background: rgba(52, 211, 153, 0.20); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.45); }
+
+.pick.kind-tactical { border-color: rgba(192, 132, 252, 0.45); border-left: 5px solid #c084fc; background: #1d122b; }
+.pick.kind-tactical .picktitle { color: #e9d5ff; }
+.pick.kind-tactical .tier { background: rgba(192, 132, 252, 0.24); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.50); }
+
+.pick.kind-core { border-color: rgba(251, 113, 133, 0.48); border-left: 5px solid #fb7185; background: #261119; }
+.pick.kind-core .picktitle { color: #fecdd3; }
+.pick.kind-core .tier { background: rgba(251, 113, 133, 0.24); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.50); }
+
+.pick.kind-sig { border-color: rgba(125, 211, 252, 0.52); border-left: 5px solid #7dd3fc; background: #102033; }
+.pick.kind-sig .picktitle { color: #e0f2fe; }
+.pick.kind-sig .tier { background: rgba(125, 211, 252, 0.24); color: #bae6fd; border: 1px solid rgba(125, 211, 252, 0.50); }
+
+/* v0.25 Fullscreen & Mobile Touch/Tab-Swipe Hardening */
+html.run-active,
+body.run-active,
+body.run-active #stage,
+body.run-active #game {
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html:fullscreen,
+html:-webkit-full-screen,
+body:fullscreen,
+body:-webkit-full-screen {
+  width: 100%;
+  height: 100dvh;
+  background: #05061a;
+  overflow: hidden;
+}
