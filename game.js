@@ -17,7 +17,7 @@ const hudCoresEl = document.getElementById('hud-cores');
 const hudTrackEl = document.getElementById('hud-track');
 let stars = [];
 let run = null;
-const VERSION = 'v0.29.3';
+const VERSION = 'v0.29.4';
 let hudBtnsBottom = 0;
 let expandedInfoKey = null;
 let lastHudSig = "";
@@ -783,8 +783,8 @@ const MUTS = [
   { id: "solar_flare", name: "Solar Flare Lanes", desc: "Solar Lance Cruiser projects scorching plasma corridors" },
   { id: "minefield", name: "Minefield Drift", desc: "Drifting proximity mines detonate into shrapnel rings" },
   { id: "laser_grid", name: "Orbital Laser Grid", desc: "Prism Relay Carrier sweeps telegraphed perimeter beams" },
-  { id: "nebula", name: "Nebula Veil", desc: "Drifting ionized clouds shroud upper lanes (+25% Scrap)" },
-  { id: "grav_wells", name: "Drift Wells", desc: "Drifting repulsor anomalies deflect nearby shots into curved arcs" },
+  { id: "nebula", name: "Nebula Veil", desc: "Ionized clouds slow, swirl & occasionally absorb shots (+25% Scrap)" },
+  { id: "grav_wells", name: "Drift Wells", desc: "Transient repulsor wells fade in, drift off-screen, and return" },
   { id: "meteor_shower", name: "Meteor Shower", desc: "Fast diagonal micro-meteor streams cross the lane" }
 ];
 const WAVE_THEMES = [
@@ -2711,7 +2711,7 @@ function drawAlly(c, a, tt) {
     run2.pupDropCd = 3.2;
     run2.mini = null; run2.miniSpawned = false; run2.allySpawned = false; run2.kestrelUsedWave = false;
     run2.ionBaseAng = Math.random() * TAU; run2.driftX = 0; run2.driftY = 0; run2.driftAng = run2.ionBaseAng;
-    run2.envNebula = []; run2.envWells = []; run2.envMeteors = []; run2.envMeteorCd = 1.6;
+    run2.envNebula = []; run2.envWells = []; run2.envWellCd = 0; run2.envMeteors = []; run2.envMeteorCd = 1.6;
     run2.px = run2.w / 2;
     run2.py = run2.h + 50;
     run2.intro = 0.7;
@@ -2805,7 +2805,7 @@ function drawAlly(c, a, tt) {
       if (hasMut(run2, "grav_wells")) {
         const wc = run2.wave >= 5 || (run2.threatLv || 0) >= 2 ? 2 : 1;
         for (let k = 0; k < wc; k++) {
-          run2.envWells.push({ x: rnd(70, run2.w - 70), y: rnd(130, run2.h * 0.58), vx: rnd(-28, 28) || 18, vy: rnd(-14, 14) || 10, r: 128, ang: rnd(0, TAU), dir: k % 2 === 0 ? 1 : -1 });
+          run2.envWells.push(makeTransientWell(run2, k));
         }
       }
       if (run2.tacKestrelNext && !run2.kestrelUsedWave) {
@@ -2926,7 +2926,7 @@ function drawAlly(c, a, tt) {
         if (hasMut(run2, "grav_wells")) {
           const wc = run2.wave >= 5 || (run2.threatLv || 0) >= 2 ? 2 : 1;
           for (let k = 0; k < wc; k++) {
-            run2.envWells.push({ x: rnd(70, run2.w - 70), y: rnd(130, run2.h * 0.58), vx: rnd(-28, 28) || 18, vy: rnd(-14, 14) || 10, r: 128, ang: rnd(0, TAU), dir: k % 2 === 0 ? 1 : -1 });
+            run2.envWells.push(makeTransientWell(run2, k));
           }
         }
       }
@@ -3511,7 +3511,51 @@ function drawAlly(c, a, tt) {
   };
   // v0.27 Repulsor Drift Wells: push shots outward + swirl them tangentially (was a weak inward pull)
   const WELL_R = 128, WELL_RADIAL = 1150, WELL_SWIRL = 680;
+  const applyNebulaShot = (run2, s, step, enemy) => {
+    if (!run2.envNebula || !run2.envNebula.length) return step;
+    let inside = null;
+    let core = null;
+    for (const nb of run2.envNebula) {
+      const d = Math.hypot(s.x - nb.x, s.y - nb.y);
+      if (d < nb.r * 0.92) inside = nb;
+      if (d < nb.r * 0.48) core = nb;
+    }
+    s.nebFlicker = !!core;
+    if (!inside) return step;
+    const swirl = Math.sin((inside.x + inside.y) * 0.02 + (run2.t || 0) * 2.4) * (inside.hue ? 1 : -1);
+    const spd = Math.hypot(s.vx, s.vy) || 1;
+    const ang = Math.atan2(s.vy, s.vx) + swirl * 0.55 * step;
+    s.vx = Math.cos(ang) * spd;
+    s.vy = Math.sin(ang) * spd;
+    if (core && !s.nebChecked) {
+      s.nebChecked = true;
+      if (Math.random() < 0.12) {
+        if (run2.parts.length < 80) run2.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.28, max: 0.28, size: 16, color: core.hue ? "#c084fc" : "#67e8f9", kind: "ring" });
+        s.y = enemy ? 9999 : -999;
+        return step;
+      }
+    }
+    return step * 0.78;
+  };
+  const wellLifeFactor = (gw) => {
+    const age = gw.age || 0;
+    const maxLife = gw.maxLife || 8;
+    const fin = clamp(age / 0.9, 0, 1);
+    const fout = clamp((maxLife - age) / 1.0, 0, 1);
+    return fin * fout;
+  };
+  const makeTransientWell = (run2, k) => {
+    const side = Math.floor(Math.random() * 4);
+    let x, y, vx, vy;
+    if (side === 0) { x = -40; y = rnd(120, run2.h * 0.55); vx = rnd(38, 62); vy = rnd(-18, 22); }
+    else if (side === 1) { x = run2.w + 40; y = rnd(120, run2.h * 0.55); vx = -rnd(38, 62); vy = rnd(-18, 22); }
+    else if (side === 2) { x = rnd(60, run2.w - 60); y = -36; vx = rnd(-36, 36); vy = rnd(28, 48); }
+    else { x = rnd(70, run2.w - 70); y = rnd(140, run2.h * 0.48); vx = rnd(-48, 48) || 32; vy = rnd(-26, 30) || 18; }
+    return { x, y, vx, vy, r: 128, ang: rnd(0, TAU), dir: k % 2 === 0 ? 1 : -1, age: 0, maxLife: rnd(6.5, 10.5) };
+  };
   const repulseShot = (gw, s, step) => {
+    const life = wellLifeFactor(gw);
+    if (life <= 0.01) return;
     const dx = s.x - gw.x, dy = s.y - gw.y, d2 = dx * dx + dy * dy;
     const R = gw.r || WELL_R;
     if (d2 < 16 || d2 > R * R) return;
@@ -3519,12 +3563,14 @@ function drawAlly(c, a, tt) {
     const fall = 0.35 + 0.65 * (1 - d / R);
     const nx = dx / d, ny = dy / d;
     const dir = gw.dir || 1;
-    s.vx += (nx * WELL_RADIAL - ny * dir * WELL_SWIRL) * fall * step;
-    s.vy += (ny * WELL_RADIAL + nx * dir * WELL_SWIRL) * fall * step;
+    s.vx += (nx * WELL_RADIAL - ny * dir * WELL_SWIRL) * fall * step * life;
+    s.vy += (ny * WELL_RADIAL + nx * dir * WELL_SWIRL) * fall * step * life;
   };
   const wellNudge = (run2, x, y, dt, mul) => {
     let ax = 0, ay = 0;
     for (const gw of run2.envWells) {
+      const life = wellLifeFactor(gw);
+      if (life <= 0.01) continue;
       const dx = x - gw.x, dy = y - gw.y, d2 = dx * dx + dy * dy;
       const R = (gw.r || WELL_R) * 1.1;
       if (d2 < 16 || d2 > R * R) continue;
@@ -3532,8 +3578,8 @@ function drawAlly(c, a, tt) {
       const fall = 1 - d / R;
       const nx = dx / d, ny = dy / d;
       const dir = gw.dir || 1;
-      ax += (nx * 62 - ny * dir * 40) * fall;
-      ay += (ny * 62 + nx * dir * 40) * fall;
+      ax += (nx * 62 - ny * dir * 40) * fall * life;
+      ay += (ny * 62 + nx * dir * 40) * fall * life;
     }
     return [ax * mul * dt, ay * mul * dt];
   };
@@ -4414,10 +4460,20 @@ function drawAlly(c, a, tt) {
       }
     }
     if (hasMut(run2, "grav_wells") && run2.envWells) {
+      const before = run2.envWells.length;
       for (const gw of run2.envWells) {
+        gw.age = (gw.age || 0) + dt;
+        if (gw.maxLife === undefined) gw.maxLife = rnd(6.5, 10.5);
         gw.x += gw.vx * dt; gw.y += gw.vy * dt; gw.ang += gw.dir * 1.8 * dt;
-        if (gw.x < 54 || gw.x > run2.w - 54) gw.vx = -gw.vx;
-        if (gw.y < 105 || gw.y > run2.h * 0.66) gw.vy = -gw.vy;
+        const R = gw.r || 128;
+        gw.gone = gw.age >= gw.maxLife || gw.x < -R - 20 || gw.x > run2.w + R + 20 || gw.y < -R - 20 || gw.y > run2.h + R + 20;
+      }
+      run2.envWells = run2.envWells.filter((gw) => !gw.gone);
+      if (before > 0 && run2.envWells.length === 0) run2.envWellCd = rnd(1.5, 2.5);
+      run2.envWellCd = (run2.envWellCd === undefined ? 0 : run2.envWellCd) - dt;
+      if (run2.envWells.length < 2 && run2.envWellCd <= 0 && !run2.clearPhase) {
+        run2.envWells.push(makeTransientWell(run2, run2.envWells.length));
+        run2.envWellCd = run2.envWells.length >= 2 ? rnd(3.2, 5.0) : rnd(2.4, 3.8);
       }
     }
     if (hasMut(run2, "meteor_shower") && !run2.clearPhase && run2.mutator !== "boss") {
@@ -6866,8 +6922,10 @@ function drawAlly(c, a, tt) {
       if (run2.envWells && run2.envWells.length) {
         for (const gw of run2.envWells) repulseShot(gw, s, dt);
       }
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
+      const pdt = hasMut(run2, "nebula") ? applyNebulaShot(run2, s, dt, false) : dt;
+      if (s.y < -900) continue;
+      s.x += s.vx * pdt;
+      s.y += s.vy * pdt;
       let hitHazard = false;
       for (const em of run2.emissiles) {
         if (em.hp > 0 && dist2(s.x, s.y, em.x, em.y) < (em.r + s.r + 4) * (em.r + s.r + 4)) {
@@ -7014,7 +7072,11 @@ function drawAlly(c, a, tt) {
           break;
         }
       }
-      const sdt = dt * spdMul;
+      let sdt = dt * spdMul;
+      if (hasMut(run2, "nebula")) {
+        sdt = applyNebulaShot(run2, s, sdt, true);
+        if (s.y > 9000) continue;
+      }
       if (s.ribbonCurve) {
         const rspd = Math.hypot(s.vx, s.vy) || 1;
         const rang = Math.atan2(s.vy, s.vx) + s.ribbonCurve * sdt;
@@ -7691,7 +7753,7 @@ function drawAlly(c, a, tt) {
     // Player Bullets (v0.28: ghosted ~0.42 alpha, cool-only Lv.1 Mint -> Lv.5 Cobalt so enemy bolts pop)
     const PS_BODY = 0.42, PS_CORE = 0.56;
     for (const s of run2.pshots) {
-      c.globalAlpha = s.bounced ? 0.62 : PS_BODY;
+      c.globalAlpha = (s.bounced ? 0.62 : PS_BODY) * (s.nebFlicker ? 0.55 : 1);
       const m = Math.hypot(s.vx, s.vy) || 1;
       const ux = s.vx / m, uy = s.vy / m;
       const ang = Math.atan2(s.vy, s.vx) + Math.PI / 2;
@@ -8164,7 +8226,9 @@ function drawAlly(c, a, tt) {
         const R = gw.r || 128;
         const wt = run2.t || 0;
         const dir = gw.dir || 1;
+        const lifeA = wellLifeFactor(gw);
         c.save(); c.translate(gw.x, gw.y);
+        c.globalAlpha = lifeA;
         // effective repulsion radius boundary
         c.strokeStyle = "rgba(216,180,254,0.55)"; c.lineWidth = 2;
         c.setLineDash([6, 7]);
@@ -8172,13 +8236,13 @@ function drawAlly(c, a, tt) {
         c.setLineDash([]);
         // expanding pulse ripple
         const pk = (wt * 0.75) % 1;
-        c.globalAlpha = 0.55 * (1 - pk);
+        c.globalAlpha = lifeA * 0.55 * (1 - pk);
         c.strokeStyle = "#e9d5ff"; c.lineWidth = 2.4 * (1 - pk) + 0.6;
         c.beginPath(); c.arc(0, 0, 12 + (R - 12) * pk, 0, TAU); c.stroke();
         const pk2 = (pk + 0.5) % 1;
-        c.globalAlpha = 0.35 * (1 - pk2);
+        c.globalAlpha = lifeA * 0.35 * (1 - pk2);
         c.beginPath(); c.arc(0, 0, 12 + (R - 12) * pk2, 0, TAU); c.stroke();
-        c.globalAlpha = 1;
+        c.globalAlpha = lifeA;
         // directional swirl arcs with arrowheads showing the push direction
         c.rotate(gw.ang);
         for (let k = 0; k < 3; k++) {
@@ -8341,6 +8405,12 @@ function drawAlly(c, a, tt) {
       c.restore();
     }
     for (const s of run2.eshots) {
+      c.globalAlpha = s.nebFlicker ? 0.55 : 1;
+      if (s.nebFlicker) {
+        c.strokeStyle = "rgba(103,232,249,0.8)";
+        c.lineWidth = 1.2;
+        c.beginPath(); c.arc(s.x, s.y, s.r + 4.2, 0, TAU); c.stroke();
+      }
       c.fillStyle = "rgba(12,4,20,0.88)";
       c.beginPath(); c.arc(s.x, s.y, s.r + 2.0, 0, TAU); c.fill();
       if (s._gravSlow) {
