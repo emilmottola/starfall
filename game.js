@@ -8,15 +8,15 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.26.1';
+const VERSION = 'v0.27';
 let hudBtnsBottom = 56;
 const WEAPON_LV_PALETTES = [
   null,
-  { main: "#38bdf8", core: "#e0f2fe", outer: "rgba(56,189,248,0.28)", spark: "#7dd3fc" },   // Lv.1 Cool Cyan
-  { main: "#34d399", core: "#ecfdf5", outer: "rgba(52,211,153,0.30)", spark: "#6ee7b7" },   // Lv.2 Electric Emerald
-  { main: "#fbbf24", core: "#fefce8", outer: "rgba(251,191,36,0.32)", spark: "#fde68a" },   // Lv.3 Solar Gold
-  { main: "#ff6b35", core: "#fff3e0", outer: "rgba(255,107,53,0.34)", spark: "#fdba74" },   // Lv.4 Blazing Plasma-Orange
-  { main: "#e879f9", core: "#ffffff", outer: "rgba(232,121,249,0.38)", spark: "#f5d0fe" }   // Lv.5 White-Hot Magenta
+  { main: "#facc15", core: "#fef9c3", outer: "rgba(250,204,21,0.30)", spark: "#fde047" },   // Lv.1 Warm Yellow
+  { main: "#34d399", core: "#ecfdf5", outer: "rgba(52,211,153,0.30)", spark: "#6ee7b7" },   // Lv.2 Mint Green
+  { main: "#2dd4bf", core: "#f0fdfa", outer: "rgba(45,212,191,0.32)", spark: "#5eead4" },   // Lv.3 Bright Teal
+  { main: "#38bdf8", core: "#e0f2fe", outer: "rgba(56,189,248,0.32)", spark: "#7dd3fc" },   // Lv.4 Sky Blue
+  { main: "#3b82f6", core: "#e0f2fe", outer: "rgba(59,130,246,0.36)", spark: "#93c5fd" }    // Lv.5 Electric Sapphire
 ];
 const weaponLevelPalette = (lv) => WEAPON_LV_PALETTES[clamp(Math.floor(lv || 1), 1, 5)];
 const SECTOR_WAVES = 4;
@@ -582,49 +582,49 @@ const tsum = (...ids) => ids.reduce((a, id) => a + (save.tech[id] || 0), 0);
 const TREE_ROOT = { id: "root", x: 500, y: 500, icon: "★", short: "STARFALL" };
 const TREE_W = 1000, TREE_H = 1000;
 const TREE_POS = {
-  fire:       { x: 500, y: 400, icon: "⚔", short: "Firepower I", col: "#ff7b54" },
-  rate:       { x: 395, y: 320, icon: "⚡", short: "Fire Rate I", col: "#ff7b54" },
-  crit:       { x: 500, y: 300, icon: "✸", short: "Crit Edge I", col: "#ff7b54" },
-  fire2:      { x: 605, y: 320, icon: "⚔", short: "Firepower II", col: "#ff7b54" },
-  rate2:      { x: 315, y: 240, icon: "⚡", short: "Fire Rate II", col: "#ff7b54" },
-  railarc:    { x: 400, y: 220, icon: "✴", short: "Rail Arc", col: "#ff7b54" },
-  crit2:      { x: 500, y: 190, icon: "✸", short: "Crit Edge II", col: "#ff7b54" },
-  aoe:        { x: 610, y: 225, icon: "✹", short: "Plasma AoE", col: "#ff7b54" },
-  fire3:      { x: 700, y: 240, icon: "⚔", short: "Firepower III", col: "#ff7b54" },
-  choke:      { x: 735, y: 320, icon: "✦", short: "Shrapnel", col: "#ff7b54" },
-  aoe2:       { x: 575, y: 120, icon: "✹", short: "Plasma AoE II", col: "#ff7b54" },
-  start:      { x: 680, y: 130, icon: "★", short: "Start Lv", col: "#ff7b54" },
-  hull:       { x: 400, y: 500, icon: "⬡", short: "Hull I", col: "#52c8ff" },
-  shieldcap:  { x: 310, y: 420, icon: "◈", short: "Shield Cap I", col: "#52c8ff" },
-  hull2:      { x: 295, y: 510, icon: "⬡", short: "Hull II", col: "#52c8ff" },
-  regen:      { x: 300, y: 600, icon: "✧", short: "Shield Reg I", col: "#52c8ff" },
-  rescue:     { x: 385, y: 640, icon: "✚", short: "Rescue Tech", col: "#52c8ff" },
-  shieldcap2: { x: 210, y: 385, icon: "◈", short: "Shield Cap II", col: "#52c8ff" },
-  hull3:      { x: 190, y: 520, icon: "⬡", short: "Hull III", col: "#52c8ff" },
-  regen2:     { x: 200, y: 665, icon: "✧", short: "Shield Reg II", col: "#52c8ff" },
+  fire:       { x: 500, y: 395, icon: "⚔", short: "Firepower I", col: "#ff7b54" },
+  rate:       { x: 375, y: 300, icon: "⚡", short: "Fire Rate I", col: "#ff7b54" },
+  crit:       { x: 500, y: 290, icon: "✸", short: "Crit Edge I", col: "#ff7b54" },
+  fire2:      { x: 625, y: 300, icon: "⚔", short: "Firepower II", col: "#ff7b54" },
+  rate2:      { x: 255, y: 205, icon: "⚡", short: "Fire Rate II", col: "#ff7b54" },
+  railarc:    { x: 365, y: 195, icon: "✴", short: "Rail Arc", col: "#ff7b54" },
+  crit2:      { x: 500, y: 185, icon: "✸", short: "Crit Edge II", col: "#ff7b54" },
+  aoe:        { x: 620, y: 195, icon: "✹", short: "Plasma AoE", col: "#ff7b54" },
+  fire3:      { x: 735, y: 205, icon: "⚔", short: "Firepower III", col: "#ff7b54" },
+  choke:      { x: 740, y: 300, icon: "✦", short: "Shrapnel", col: "#ff7b54" },
+  aoe2:       { x: 600, y: 95, icon: "✹", short: "Plasma AoE II", col: "#ff7b54" },
+  start:      { x: 705, y: 95, icon: "★", short: "Start Lv", col: "#ff7b54" },
+  hull:       { x: 395, y: 500, icon: "⬡", short: "Hull I", col: "#52c8ff" },
+  shieldcap:  { x: 290, y: 405, icon: "◈", short: "Shield Cap I", col: "#52c8ff" },
+  hull2:      { x: 280, y: 505, icon: "⬡", short: "Hull II", col: "#52c8ff" },
+  regen:      { x: 290, y: 605, icon: "✧", short: "Shield Reg I", col: "#52c8ff" },
+  rescue:     { x: 395, y: 625, icon: "✚", short: "Rescue Tech", col: "#52c8ff" },
+  shieldcap2: { x: 175, y: 345, icon: "◈", short: "Shield Cap II", col: "#52c8ff" },
+  hull3:      { x: 165, y: 505, icon: "⬡", short: "Hull III", col: "#52c8ff" },
+  regen2:     { x: 175, y: 665, icon: "✧", short: "Shield Reg II", col: "#52c8ff" },
   core:       { x: 500, y: 500, icon: "✦", short: "CORE", col: "#7fe8ff" },
-  magnet:     { x: 600, y: 500, icon: "◉", short: "Magnet I", col: "#a882ff" },
-  homing:     { x: 680, y: 425, icon: "◎", short: "Homing OC I", col: "#a882ff" },
-  magnet2:    { x: 705, y: 510, icon: "◉", short: "Magnet II", col: "#a882ff" },
-  reroll:     { x: 685, y: 600, icon: "↻", short: "Reroll I", col: "#a882ff" },
-  homing2:    { x: 800, y: 425, icon: "◎", short: "Homing OC II", col: "#a882ff" },
-  dronesyn:   { x: 810, y: 520, icon: "✣", short: "Drone Syn", col: "#a882ff" },
-  reroll2:    { x: 785, y: 650, icon: "↻", short: "Reroll II", col: "#a882ff" },
-  scrap:      { x: 500, y: 600, icon: "◆", short: "Scrap I", col: "#ffd24c" },
+  magnet:     { x: 605, y: 500, icon: "◉", short: "Magnet I", col: "#a882ff" },
+  homing:     { x: 710, y: 405, icon: "◎", short: "Homing OC I", col: "#a882ff" },
+  magnet2:    { x: 720, y: 505, icon: "◉", short: "Magnet II", col: "#a882ff" },
+  reroll:     { x: 770, y: 625, icon: "↻", short: "Reroll I", col: "#a882ff" },
+  homing2:    { x: 855, y: 310, icon: "◎", short: "Homing OC II", col: "#a882ff" },
+  dronesyn:   { x: 835, y: 505, icon: "✣", short: "Drone Syn", col: "#a882ff" },
+  reroll2:    { x: 845, y: 735, icon: "↻", short: "Reroll II", col: "#a882ff" },
+  scrap:      { x: 500, y: 605, icon: "◆", short: "Scrap I", col: "#ffd24c" },
   scrap2:     { x: 440, y: 715, icon: "◆", short: "Scrap II", col: "#ffd24c" },
-  keyfind:    { x: 575, y: 705, icon: "⚿", short: "Key Finder", col: "#ffd24c" },
-  scrap3:     { x: 360, y: 800, icon: "◆", short: "Scrap III", col: "#ffd24c" },
-  salvage:    { x: 520, y: 810, icon: "⚷", short: "Salvage", col: "#ffd24c" },
-  prim_cap4:  { x: 800, y: 130, icon: "▲", short: "Primary Lv4", col: "#ffd24c" },
-  prim_cap5:  { x: 830, y: 50, icon: "★", short: "Primary Lv5", col: "#ffd24c" },
-  aux_cap45:  { x: 925, y: 520, icon: "❖", short: "Aux Lv4-5", col: "#5dffc2" },
-  free_reroll:{ x: 670, y: 715, icon: "↺", short: "Sector Reroll", col: "#a882ff" },
-  contract_tele:{ x: 645, y: 805, icon: "▤", short: "Contracts+", col: "#ffd24c" },
-  hero_bounty:    { x: 420, y: 890, icon: "♛", short: "Hero Bounty", col: "#ffd24c" },
-  apex_overdrive: { x: 700, y: 85,  icon: "✦", short: "Apex Core",   col: "#e879f9" },
-  apex_aegis:     { x: 85,  y: 520, icon: "✦", short: "Quantum Hull",col: "#e879f9" },
-  apex_salvo:     { x: 925, y: 615, icon: "✦", short: "Command Link",col: "#e879f9" },
-  apex_salvage:   { x: 300, y: 905, icon: "✦", short: "Starforge",   col: "#e879f9" }
+  keyfind:    { x: 625, y: 685, icon: "⚿", short: "Key Finder", col: "#ffd24c" },
+  scrap3:     { x: 330, y: 815, icon: "◆", short: "Scrap III", col: "#ffd24c" },
+  salvage:    { x: 500, y: 825, icon: "⚷", short: "Salvage", col: "#ffd24c" },
+  prim_cap4:  { x: 880, y: 210, icon: "▲", short: "Primary Lv4", col: "#ffd24c" },
+  prim_cap5:  { x: 925, y: 40, icon: "★", short: "Primary Lv5", col: "#ffd24c" },
+  aux_cap45:  { x: 950, y: 505, icon: "❖", short: "Aux Lv4-5", col: "#5dffc2" },
+  free_reroll:{ x: 745, y: 805, icon: "↺", short: "Sector Reroll", col: "#a882ff" },
+  contract_tele:{ x: 620, y: 890, icon: "▤", short: "Contracts+", col: "#ffd24c" },
+  hero_bounty:    { x: 420, y: 920, icon: "♛", short: "Hero Bounty", col: "#ffd24c" },
+  apex_overdrive: { x: 815, y: 100,  icon: "✦", short: "Apex Core",   col: "#e879f9" },
+  apex_aegis:     { x: 60, y: 505, icon: "✦", short: "Quantum Hull",col: "#e879f9" },
+  apex_salvo:     { x: 950, y: 665, icon: "✦", short: "Command Link",col: "#e879f9" },
+  apex_salvage:   { x: 250, y: 920, icon: "✦", short: "Starforge",   col: "#e879f9" }
 };
 const MINIBOSSES = {
   mfrigate: { name: "Siege Frigate", sub: "Twin cannon broadsides", color: "#ff9b42" },
@@ -641,7 +641,7 @@ const PRIMARIES = {
     ranks: [
       "",
       "2 fast parallel pulse bolts · +12% crit bonus",
-      "+1 Center Barrel (3-shot) · +15% DMG · Bright cyan bolts",
+      "+1 Center Barrel (3-shot) · +15% DMG · Brighter bolts",
       "+18% Fire Rate · Crit shots pierce +1 target",
       "+2 Wing Barrels (5-shot fan) · +15% DMG · Twin-core bolts",
       "Hyper-Pulse: +15% Fire Rate · +20% DMG · +1 Ricochet bounce"
@@ -694,9 +694,34 @@ const PRIMARIES = {
       "Superheavy Core (+42% DMG) · 73px Blast · Pierces 1 foe",
       "Nova Siege: +18% Fire Rate · +50% DMG · 82px Plasma Nova"
     ]
+  },
+  spray: {
+    name: "Flux Spray",
+    desc: "Close-range brawler spray · tiny weak flux droplets that slow, fade & expire at mid-close range",
+    ranks: [
+      "",
+      "4-droplet wide randomized spray · weak close homing · droplets slow & fade by ~40% screen height",
+      "+1 Droplet (5) · +16% DMG · slightly tighter stream",
+      "+1 Droplet (6) · +10% Fire Rate · stronger close tracking",
+      "+1 Droplet (7) · +18% DMG · tighter stream · +range",
+      "Flux Storm: +1 Droplet (8) · +10% Fire Rate · +20% DMG · stickiest tracking"
+    ]
   }
 };
-const PRIMARY_IDS = ["twin", "spread", "prail", "beam", "cannon"];
+const PRIMARY_IDS = ["twin", "spread", "prail", "beam", "cannon", "spray"];
+// v0.27 Flux Spray tuning (shared by firing, projectile update and loadout card)
+const spraySpec = (l) => ({
+  pellets: l >= 6 ? 9 : l >= 5 ? 8 : l >= 4 ? 7 : l >= 3 ? 6 : l >= 2 ? 5 : 4,
+  iv: 0.092 * (l >= 3 ? 0.90 : 1) * (l >= 5 ? 0.90 : 1) * (l >= 6 ? 0.92 : 1),
+  dmg: 2.35 * (1 + (l >= 2 ? 0.16 : 0) + (l >= 4 ? 0.18 : 0) + (l >= 5 ? 0.20 : 0) + (l >= 6 ? 0.16 : 0)),
+  half: l >= 5 ? 0.46 : l >= 4 ? 0.49 : l >= 3 ? 0.52 : l >= 2 ? 0.56 : 0.60,
+  life: 0.80 + Math.min(5, l - 1) * 0.04 + (l >= 6 ? 0.03 : 0),
+  drag: 1.25,
+  spd: 720 + Math.min(5, l) * 8,
+  homeR: 120 + Math.min(5, l) * 6,
+  turn: 0.45 + Math.min(5, l) * 0.05,
+  floor: 0.30
+});
 const AUX_IDS = ["missiles", "arc", "blades", "cryo", "grav"];
 const CORES = {
   glass: { name: "Glass Cannon Core", desc: "+40% all damage, -25% max hull" },
@@ -741,7 +766,7 @@ const MUTS = [
   { id: "minefield", name: "Minefield Drift", desc: "Drifting proximity mines detonate into shrapnel rings" },
   { id: "laser_grid", name: "Orbital Laser Grid", desc: "Prism Relay Carrier sweeps telegraphed perimeter beams" },
   { id: "nebula", name: "Nebula Veil", desc: "Drifting ionized clouds shroud upper lanes (+25% Scrap)" },
-  { id: "grav_wells", name: "Drift Wells", desc: "Drifting gravity anomalies bend nearby projectiles" },
+  { id: "grav_wells", name: "Drift Wells", desc: "Drifting repulsor anomalies deflect nearby shots into curved arcs" },
   { id: "meteor_shower", name: "Meteor Shower", desc: "Fast diagonal micro-meteor streams cross the lane" }
 ];
 const WAVE_THEMES = [
@@ -2739,7 +2764,7 @@ function drawAlly(c, a, tt) {
       if (hasMut(run2, "grav_wells")) {
         const wc = run2.wave >= 5 || (run2.threatLv || 0) >= 2 ? 2 : 1;
         for (let k = 0; k < wc; k++) {
-          run2.envWells.push({ x: rnd(70, run2.w - 70), y: rnd(130, run2.h * 0.58), vx: rnd(-28, 28) || 18, vy: rnd(-14, 14) || 10, r: 115, ang: rnd(0, TAU), dir: k % 2 === 0 ? 1 : -1 });
+          run2.envWells.push({ x: rnd(70, run2.w - 70), y: rnd(130, run2.h * 0.58), vx: rnd(-28, 28) || 18, vy: rnd(-14, 14) || 10, r: 128, ang: rnd(0, TAU), dir: k % 2 === 0 ? 1 : -1 });
         }
       }
       if (run2.tacKestrelNext && !run2.kestrelUsedWave) {
@@ -2855,6 +2880,14 @@ function drawAlly(c, a, tt) {
         run2.mutIdx = num("mutIdx", -1, 99);
         run2.quota = run2.mutator === "swarm" ? 36 + o.wave * 6 : 24 + o.wave * 5;
         run2.banner = "WAVE " + o.wave + "  ·  " + (MUTS.find((m) => m.id === o.mutator) || MUTS[0]).name.toUpperCase();
+        // v0.27: startWave rolled a fresh mutator, so rebuild Drift Wells to match the restored mutator
+        run2.envWells = [];
+        if (hasMut(run2, "grav_wells")) {
+          const wc = run2.wave >= 5 || (run2.threatLv || 0) >= 2 ? 2 : 1;
+          for (let k = 0; k < wc; k++) {
+            run2.envWells.push({ x: rnd(70, run2.w - 70), y: rnd(130, run2.h * 0.58), vx: rnd(-28, 28) || 18, vy: rnd(-14, 14) || 10, r: 128, ang: rnd(0, TAU), dir: k % 2 === 0 ? 1 : -1 });
+          }
+        }
       }
       run2.lastMut = num("lastMut", -1, 99);
     }
@@ -3417,6 +3450,35 @@ function drawAlly(c, a, tt) {
     if (e.hardpoint && !e.active) return false;
     return true;
   };
+  // v0.27 Repulsor Drift Wells: push shots outward + swirl them tangentially (was a weak inward pull)
+  const WELL_R = 128, WELL_RADIAL = 1150, WELL_SWIRL = 680;
+  const repulseShot = (gw, s, step) => {
+    const dx = s.x - gw.x, dy = s.y - gw.y, d2 = dx * dx + dy * dy;
+    const R = gw.r || WELL_R;
+    if (d2 < 16 || d2 > R * R) return;
+    const d = Math.sqrt(d2);
+    const fall = 0.35 + 0.65 * (1 - d / R);
+    const nx = dx / d, ny = dy / d;
+    const dir = gw.dir || 1;
+    s.vx += (nx * WELL_RADIAL - ny * dir * WELL_SWIRL) * fall * step;
+    s.vy += (ny * WELL_RADIAL + nx * dir * WELL_SWIRL) * fall * step;
+  };
+  const wellNudge = (run2, x, y, dt, mul) => {
+    let ax = 0, ay = 0;
+    for (const gw of run2.envWells) {
+      const dx = x - gw.x, dy = y - gw.y, d2 = dx * dx + dy * dy;
+      const R = (gw.r || WELL_R) * 1.1;
+      if (d2 < 16 || d2 > R * R) continue;
+      const d = Math.sqrt(d2);
+      const fall = 1 - d / R;
+      const nx = dx / d, ny = dy / d;
+      const dir = gw.dir || 1;
+      ax += (nx * 62 - ny * dir * 40) * fall;
+      ay += (ny * 62 + nx * dir * 40) * fall;
+    }
+    return [ax * mul * dt, ay * mul * dt];
+  };
+
   const pickHomingTarget = (run2, x, y, maxRange2, exclude, astRange2) => {
     let best = null, bd = Math.sqrt(maxRange2), hasNonAst = false;
     for (const e of run2.enemies) {
@@ -5223,7 +5285,7 @@ function drawAlly(c, a, tt) {
     if (run2.primary !== "beam" && run2.fireCd <= 0) {
       const l = lEff;
       const P = run2.primary;
-      let iv = P === "twin" ? 0.215 : P === "spread" ? 0.32 : P === "cannon" ? 0.84 : 0.74;
+      let iv = P === "twin" ? 0.215 : P === "spread" ? 0.32 : P === "cannon" ? 0.84 : P === "spray" ? spraySpec(l).iv : 0.74;
       if (P === "twin") {
         if (l >= 3) iv *= 0.85;
         if (l >= 5) iv *= 0.86;
@@ -5292,6 +5354,14 @@ function drawAlly(c, a, tt) {
           if (l >= 2) shots.push({ dx: 0, ang: 0 });
           if (l >= 4) shots.push({ dx: -15, ang: -0.09 }, { dx: 15, ang: 0.09 });
           if (isApex) shots.push({ dx: -11, ang: -0.04 }, { dx: 11, ang: 0.04 });
+        } else if (P === "spray") {
+          const SS = spraySpec(l);
+          dmgBase = SS.dmg * corePrimMul;
+          for (let q = 0; q < SS.pellets; q++) {
+            // stratified random angle across the cone keeps the spray wide but evenly filled
+            const u = (q + Math.random()) / SS.pellets;
+            shots.push({ dx: rnd(-5, 5), ang: (u * 2 - 1) * SS.half + rnd(-0.05, 0.05), spd: SS.spd * rnd(0.84, 1.12), spray: SS });
+          }
         } else if (P === "cannon") {
           dmgBase = 64 * corePrimMul * (1 + (l >= 2 ? 0.34 : 0) + (l >= 3 ? 0.34 : 0) + (l >= 4 ? 0.42 : 0) + (l >= 5 ? 0.50 : 0) + (isApex ? 0.35 : 0));
           shots.push({ dx: 0, ang: 0 });
@@ -5311,8 +5381,8 @@ function drawAlly(c, a, tt) {
           const bonusBounce = sigBounce + (P === "twin" && l >= 5 ? 1 : 0);
           const bonusShrapnel = P === "spread" ? (choke + (l >= 3 ? 1 : 0)) : 0;
           const bonusSplash = P === "cannon" ? (46 + Math.min(5, l - 1) * 9) : (P === "spread" && l >= 5 ? 46 : 0);
-          const projSpd = P === "cannon" ? 490 : 660;
-          const projR = P === "cannon" ? (8.5 + Math.min(5, l - 1) * 0.9) : P === "spread" ? (l >= 4 ? 5.2 : 4.4) : (l >= 4 ? 4.2 : 3.5);
+          const projSpd = sh.spd || (P === "cannon" ? 490 : 660);
+          const projR = P === "spray" ? 2.3 : P === "cannon" ? (8.5 + Math.min(5, l - 1) * 0.9) : P === "spread" ? (l >= 4 ? 5.2 : 4.4) : (l >= 4 ? 4.2 : 3.5);
           run2.pshots.push({
             x: run2.px + sh.dx, y: run2.py - 16,
             vx: Math.cos(a) * projSpd, vy: Math.sin(a) * projSpd,
@@ -5325,8 +5395,14 @@ function drawAlly(c, a, tt) {
             splashFrac: P === "cannon" ? 0.45 : 0.35,
             astBonus: P === "cannon" && l >= 2 ? 1 : 0
           });
+          if (sh.spray) {
+            const ps = run2.pshots[run2.pshots.length - 1];
+            ps.life = sh.spray.life; ps.maxLife = sh.spray.life; ps.drag = sh.spray.drag;
+            ps.homeR = sh.spray.homeR; ps.turn = sh.spray.turn;
+          }
         }
         if (P === "cannon") { sfx("boom", 195, 52, 0.16, 0.085); }
+        else if (P === "spray") { sfx("square", 880, 420, 0.03, 0.012); }
         else { sfx("square", P === "spread" ? 320 : 620, 180, 0.05, 0.022); }
       }
     }
@@ -5773,6 +5849,10 @@ function drawAlly(c, a, tt) {
       }
     } else {
       run2.drift = 0; run2.driftX = 0; run2.driftY = 0;
+    }
+    if (run2.envWells && run2.envWells.length && !run2.dying) {
+      const nd = wellNudge(run2, run2.px, run2.py, dt, 1);
+      run2.px += nd[0]; run2.py += nd[1];
     }
     run2.px = clamp(run2.px, 16, run2.w - 16);
     run2.py = clamp(run2.py, 60, run2.h - 30);
@@ -6515,6 +6595,10 @@ function drawAlly(c, a, tt) {
           spawnEMissile(run2, e.x, e.y + 14, aim(run2, e.x, e.y), 160, 12);
         }
       }
+      if (run2.envWells && run2.envWells.length && e.hp > 0 && e.kind !== "boss") {
+        const nd = wellNudge(run2, e.x, e.y, dt, e.kind === "asteroid" ? 0.5 : 1);
+        e.x += nd[0]; e.y += nd[1];
+      }
       e.x = e.kind === "side" ? e.x : clamp(e.x, e.r * 0.6, run2.w - e.r * 0.6);
       if (e.y > run2.h + 50) {
         if (e.kind === "asteroid") { e.y = -e.r - 30 - Math.random() * 40; e.wraps = (e.wraps || 0) + 1; }
@@ -6535,7 +6619,30 @@ function drawAlly(c, a, tt) {
     const homRange2 = (140 + 45 * homLv) * (140 + 45 * homLv);
     const extraShots = [];
     for (const s of run2.pshots) {
-      if ((homLv > 0 && s.primary) || s.homing) {
+      if (s.primary === "spray") {
+        s.life -= dt;
+        if (s.life <= 0) { s.y = -999; continue; }
+        const dk = Math.exp(-(s.drag || 1.15) * dt);
+        s.vx *= dk; s.vy *= dk;
+        // weak close homing: only toward targets ahead, inside a short lock radius
+        let hb = null, hbd = (s.homeR || 140);
+        for (const e of run2.enemies) {
+          if (!isTargetable(e) || e.y > s.y + 6) continue;
+          const d = Math.max(0, Math.hypot(e.x - s.x, e.y - s.y) - e.r);
+          if (d < hbd && (e.kind !== "asteroid" || !hb)) { if (e.kind === "asteroid" && hb) continue; hbd = d; hb = e; }
+        }
+        if (hb) {
+          const spd = Math.hypot(s.vx, s.vy) || 1;
+          const cur = Math.atan2(s.vy, s.vx);
+          let diff = Math.atan2(hb.y - s.y, hb.x - s.x) - cur;
+          while (diff > Math.PI) diff -= TAU;
+          while (diff < -Math.PI) diff += TAU;
+          const turn = (s.turn || 1.5) * dt;
+          const na = cur + clamp(diff, -turn, turn);
+          s.vx = Math.cos(na) * spd; s.vy = Math.sin(na) * spd;
+        }
+      }
+      if ((homLv > 0 && s.primary && s.primary !== "spray") || s.homing) {
         const best = pickHomingTarget(run2, s.x, s.y, s.homing ? 420 * 420 : homRange2, s.lastHit, Math.max(homRange2, 360 * 360));
         if (best) {
           const spd = Math.hypot(s.vx, s.vy) || 640;
@@ -6551,10 +6658,7 @@ function drawAlly(c, a, tt) {
       }
       if (run2.driftX || run2.driftY) { s.vx += (run2.driftX || 0) * 0.75 * dt; s.vy += (run2.driftY || 0) * 0.55 * dt; }
       if (run2.envWells && run2.envWells.length) {
-        for (const gw of run2.envWells) {
-          const dx = gw.x - s.x, dy = gw.y - s.y, d2 = dx * dx + dy * dy;
-          if (d2 > 100 && d2 < gw.r * gw.r) { const d = Math.sqrt(d2); const f = (1 - d / gw.r) * 280 * dt; s.vx += (dx / d) * f; s.vy += (dy / d) * f; }
-        }
+        for (const gw of run2.envWells) repulseShot(gw, s, dt);
       }
       s.x += s.vx * dt;
       s.y += s.vy * dt;
@@ -6579,7 +6683,9 @@ function drawAlly(c, a, tt) {
         const rr = e.r + s.r;
         if (dist2(s.x, s.y, e.x, e.y) < rr * rr) {
           const astDmgHits = (s.primary === "cannon" && e.kind === "asteroid") ? Math.max(99, e.hits || 99) : (s.astBonus && e.kind === "asteroid" ? 1 + s.astBonus : undefined);
-          damageEnemy(run2, e, s.dmg, s.crit, false, astDmgHits, !!s.fromAux);
+          // v0.27 Flux Spray droplets lose punch as they slow/fade: 100% fresh -> 30% at expiry
+          const hitDmg = s.primary === "spray" ? s.dmg * (0.30 + 0.70 * clamp((s.life || 0) / (s.maxLife || 0.8), 0, 1)) : s.dmg;
+          damageEnemy(run2, e, hitDmg, s.crit, false, astDmgHits, !!s.fromAux);
           if (s.primary) triggerHitMods(run2, e, s.x, s.y, s.dmg, s.crit, false, s.primary === "cannon");
           if (s.splash > 0) {
             const aoeLv = s.primary === "cannon" ? ((save.tech.aoe || 0) + (run2.pas.aoe || 0)) : 0;
@@ -6704,10 +6810,7 @@ function drawAlly(c, a, tt) {
       }
       if (run2.driftX || run2.driftY) { s.vx += (run2.driftX || 0) * 1.05 * sdt; s.vy += (run2.driftY || 0) * 0.75 * sdt; }
       if (run2.envWells && run2.envWells.length) {
-        for (const gw of run2.envWells) {
-          const dx = gw.x - s.x, dy = gw.y - s.y, d2 = dx * dx + dy * dy;
-          if (d2 > 100 && d2 < gw.r * gw.r) { const d = Math.sqrt(d2); const f = (1 - d / gw.r) * 240 * sdt; s.vx += (dx / d) * f; s.vy += (dy / d) * f; }
-        }
+        for (const gw of run2.envWells) repulseShot(gw, s, sdt);
       }
       if (run2.wells.length > 0 && !s.oscAmp) {
         for (let wi = 0; wi < run2.wells.length; wi++) {
@@ -7354,7 +7457,7 @@ function drawAlly(c, a, tt) {
         c.restore();
       }
     }
-    // Player Bullets (with Lv.1 Yellow -> Lv.5 Purple color ramp!)
+    // Player Bullets (v0.27: Lv.1 Yellow -> Lv.2 Mint -> Lv.3 Teal -> Lv.4 Sky -> Lv.5 Sapphire)
     for (const s of run2.pshots) {
       const m = Math.hypot(s.vx, s.vy) || 1;
       const ux = s.vx / m, uy = s.vy / m;
@@ -7393,6 +7496,22 @@ function drawAlly(c, a, tt) {
         c.beginPath(); c.arc(s.x, s.y, s.r * 0.94, 0, TAU); c.fill();
         c.fillStyle = s.crit ? "#ffffff" : pal.core;
         c.beginPath(); c.arc(s.x, s.y - 1.5, s.r * (s.crit ? 0.56 : 0.45), 0, TAU); c.fill();
+      } else if (s.primary === "spray") {
+        const pal = weaponLevelPalette(s.plv || 1);
+        const lf = clamp((s.life === undefined ? 1 : s.life) / (s.maxLife || 0.62), 0, 1);
+        const fade = Math.min(1, lf * 2.2);
+        const sc = 0.45 + 0.55 * lf;
+        c.globalAlpha = 0.8 * fade;
+        c.strokeStyle = pal.outer;
+        c.lineWidth = s.r * 1.6 * sc;
+        c.lineCap = "round";
+        c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - ux * 9 * sc, s.y - uy * 9 * sc); c.stroke();
+        c.fillStyle = pal.main;
+        c.beginPath(); c.arc(s.x, s.y, s.r * 1.05 * sc, 0, TAU); c.fill();
+        c.globalAlpha = fade;
+        c.fillStyle = s.crit ? "#ffffff" : pal.core;
+        c.beginPath(); c.arc(s.x, s.y, s.r * 0.5 * sc, 0, TAU); c.fill();
+        c.globalAlpha = 1;
       } else if (s.primary === "twin") {
         const pal = weaponLevelPalette(s.plv || 1);
         c.strokeStyle = pal.outer;
@@ -7789,14 +7908,56 @@ function drawAlly(c, a, tt) {
     }
     if (run2.envWells && run2.envWells.length) {
       for (const gw of run2.envWells) {
-        c.save(); c.translate(gw.x, gw.y); c.rotate(gw.ang);
-        c.strokeStyle = "rgba(192,132,252,0.34)"; c.lineWidth = 2;
-        c.setLineDash([10, 8]);
-        c.beginPath(); c.arc(0, 0, gw.r * 0.62, 0, TAU); c.stroke();
-        c.strokeStyle = "rgba(129,140,248,0.48)"; c.lineWidth = 1.6;
-        c.beginPath(); c.arc(0, 0, gw.r * 0.34, 0, TAU); c.stroke();
+        const R = gw.r || 128;
+        const wt = run2.t || 0;
+        const dir = gw.dir || 1;
+        c.save(); c.translate(gw.x, gw.y);
+        // effective repulsion radius boundary
+        c.strokeStyle = "rgba(216,180,254,0.55)"; c.lineWidth = 2;
+        c.setLineDash([6, 7]);
+        c.beginPath(); c.arc(0, 0, R, gw.ang * dir, gw.ang * dir + TAU); c.stroke();
         c.setLineDash([]);
-        c.fillStyle = "rgba(192,132,252,0.55)";
+        // expanding pulse ripple
+        const pk = (wt * 0.75) % 1;
+        c.globalAlpha = 0.55 * (1 - pk);
+        c.strokeStyle = "#e9d5ff"; c.lineWidth = 2.4 * (1 - pk) + 0.6;
+        c.beginPath(); c.arc(0, 0, 12 + (R - 12) * pk, 0, TAU); c.stroke();
+        const pk2 = (pk + 0.5) % 1;
+        c.globalAlpha = 0.35 * (1 - pk2);
+        c.beginPath(); c.arc(0, 0, 12 + (R - 12) * pk2, 0, TAU); c.stroke();
+        c.globalAlpha = 1;
+        // directional swirl arcs with arrowheads showing the push direction
+        c.rotate(gw.ang);
+        for (let k = 0; k < 3; k++) {
+          const a0 = (k * TAU) / 3;
+          const rr = R * 0.58;
+          c.strokeStyle = "rgba(192,132,252,0.85)"; c.lineWidth = 3;
+          c.beginPath(); c.arc(0, 0, rr, a0, a0 + 1.25); c.stroke();
+          const ae = dir > 0 ? a0 + 1.25 : a0;
+          const hx = Math.cos(ae) * rr, hy = Math.sin(ae) * rr;
+          const tang = ae + (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+          c.fillStyle = "#f3e8ff";
+          c.beginPath();
+          c.moveTo(hx + Math.cos(tang) * 8, hy + Math.sin(tang) * 8);
+          c.lineTo(hx + Math.cos(tang + 2.5) * 5, hy + Math.sin(tang + 2.5) * 5);
+          c.lineTo(hx + Math.cos(tang - 2.5) * 5, hy + Math.sin(tang - 2.5) * 5);
+          c.closePath(); c.fill();
+        }
+        // outward chevrons
+        c.strokeStyle = "rgba(233,213,255,0.6)"; c.lineWidth = 1.8;
+        c.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const a = (k * TAU) / 4 + Math.PI / 4;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const r0 = R * 0.80, r1 = R * 0.93;
+          c.moveTo(ca * r0 - sa * 6, sa * r0 + ca * 6);
+          c.lineTo(ca * r1, sa * r1);
+          c.lineTo(ca * r0 + sa * 6, sa * r0 - ca * 6);
+        }
+        c.stroke();
+        c.fillStyle = "rgba(168,85,247,0.35)";
+        c.beginPath(); c.arc(0, 0, 13, 0, TAU); c.fill();
+        c.fillStyle = "rgba(216,180,254,0.9)";
         c.beginPath(); c.arc(0, 0, 7, 0, TAU); c.fill();
         c.fillStyle = "#ffffff";
         c.beginPath(); c.arc(0, 0, 2.8, 0, TAU); c.fill();
@@ -8430,7 +8591,7 @@ function drawAlly(c, a, tt) {
       const P = PRIMARIES[r.primary];
       const l = r.primaryLv;
       const rateMul = rateMulOf(r);
-      let baseIv = r.primary === "twin" ? 0.215 : r.primary === "spread" ? 0.32 : r.primary === "cannon" ? 0.84 : 0.74;
+      let baseIv = r.primary === "twin" ? 0.215 : r.primary === "spread" ? 0.32 : r.primary === "cannon" ? 0.84 : r.primary === "spray" ? spraySpec(l).iv : 0.74;
       if (r.primary === "twin") { if (l >= 3) baseIv *= 0.85; if (l >= 5) baseIv *= 0.86; }
       else if (r.primary === "spread") { if (l >= 4) baseIv *= 0.84; if (l >= 5) baseIv *= 0.90; }
       else if (r.primary === "prail") { if (l >= 4) baseIv *= 0.82; if (l >= 5) baseIv *= 0.88; }
@@ -8441,6 +8602,7 @@ function drawAlly(c, a, tt) {
       const baseD = r.primary === "prail" ? 52 * (1 + (l >= 2 ? 0.20 : 0) + (l >= 3 ? 0.14 : 0) + (l >= 4 ? 0.18 : 0) + (l >= 5 ? 0.20 : 0))
         : r.primary === "beam" ? 72 * (1 + (l >= 2 ? 0.35 : 0) + (l >= 3 ? 0.45 : 0) + (l >= 4 ? 0.55 : 0) + (l >= 5 ? 0.75 : 0))
         : r.primary === "cannon" ? 64 * (1 + (l >= 2 ? 0.34 : 0) + (l >= 3 ? 0.34 : 0) + (l >= 4 ? 0.42 : 0) + (l >= 5 ? 0.50 : 0))
+        : r.primary === "spray" ? spraySpec(l).dmg
         : r.primary === "spread" ? 11.2 * (1 + 0.1 * (save.tech.choke || 0)) * (1 + (l >= 2 ? 0.12 : 0) + (l >= 3 ? 0.15 : 0) + (l >= 5 ? 0.18 : 0))
         : 7.8 * (1 + (l >= 2 ? 0.14 : 0) + (l >= 4 ? 0.14 : 0) + (l >= 5 ? 0.18 : 0));
       title = P.name + " · Lv " + l + "/5";
@@ -8448,6 +8610,11 @@ function drawAlly(c, a, tt) {
       lines.push("Lv " + l + ": " + (P.ranks ? P.ranks[l] : P.desc));
       if (P.ranks && l < 5) lines.push("Next (Lv " + (l + 1) + "): " + P.ranks[l + 1]);
       if (r.primary === "beam") lines.push("Continuous beam: ~" + Math.round(baseD * dmgMul * rateMul) + " DPS · instant hit · Crit " + Math.round(r.crit * 100) + "%");
+      else if (r.primary === "spray") {
+        const SS = spraySpec(l);
+        lines.push("Droplet: ~" + (baseD * dmgMul).toFixed(1) + " dmg · " + SS.pellets + " per spray · " + (1 / iv).toFixed(1) + " sprays/s · Crit " + Math.round(r.crit * 100) + "%");
+        lines.push("Point-blank raw: ~" + Math.round(baseD * dmgMul * SS.pellets / iv) + " DPS · falls off sharply with range (droplets slow & fade)");
+      }
       else lines.push("Effective hit: ~" + Math.round(baseD * dmgMul) + " dmg · " + (1 / iv).toFixed(1) + " volleys/s · Crit " + Math.round(r.crit * 100) + "%");
       const mods = [];
       const hom = r.pu.homing > 0 ? 1 : 0;
