@@ -4883,7 +4883,7 @@ function drawAlly(c, a, tt) {
           const pods = phase === 3 ? 2 : 1;
           for (let k = 0; k < pods; k++) {
             const pe = mkEnemy(run2, "pod", b.x + (k - (pods - 1) / 2) * 44, b.y + 30, rnd(-36, 36));
-            if (mk > 1) { pe.hp = Math.round(pe.hp * (1 + (mk - 1) * 0.28)); pe.maxHp = pe.hp; }
+            if (b.mk > 1) { pe.hp = Math.round(pe.hp * (1 + (b.mk - 1) * 0.28)); pe.maxHp = pe.hp; }
             run2.enemies.push(pe);
           }
           pop(run2, b.x, b.y + 50, "SWARM POD", "#b6ff4d", 12);
