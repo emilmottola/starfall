@@ -8,7 +8,7 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.26';
+const VERSION = 'v0.26.1';
 let hudBtnsBottom = 56;
 const WEAPON_LV_PALETTES = [
   null,
@@ -2384,7 +2384,8 @@ function drawAlly(c, a, tt) {
         return (secIdx % 2 === 1) ? "wave7" : "boss";
       }
       if ((run.wave || 1) <= 2 && !run.mini) {
-        return "ambient" + ((((run.wave || 1) - 1 + ambientIdx) % 5) + 1);
+        // v0.26.1: ambient_5 is too chill for combat — early waves rotate ambient_1..4 only (ambient_5 stays on menu/hangar/draft).
+        return "ambient" + ((((run.wave || 1) - 1 + ambientIdx) % 4) + 1);
       }
       const wIdx = Math.max(0, (run.wave || 1) - 3);
       return WAVE_TRACKS[wIdx % WAVE_TRACKS.length]; // v0.24: rotate across all 7 stage tracks
