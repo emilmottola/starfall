@@ -17,7 +17,7 @@ const hudCoresEl = document.getElementById('hud-cores');
 const hudTrackEl = document.getElementById('hud-track');
 let stars = [];
 let run = null;
-const VERSION = 'v0.29.4';
+const VERSION = 'v0.29.5';
 let hudBtnsBottom = 0;
 let expandedInfoKey = null;
 let lastHudSig = "";
@@ -27,9 +27,10 @@ const WEAPON_LV_PALETTES = [
   { main: "#2dd4bf", core: "#ccfbf1", outer: "rgba(45,212,191,0.24)", spark: "#5eead4" },   // Lv.2 Bright Seafoam
   { main: "#22d3ee", core: "#cffafe", outer: "rgba(34,211,238,0.26)", spark: "#67e8f9" },   // Lv.3 Crisp Cyan
   { main: "#38bdf8", core: "#e0f2fe", outer: "rgba(56,189,248,0.28)", spark: "#7dd3fc" },   // Lv.4 Sky / Azure Blue
-  { main: "#60a5fa", core: "#eff6ff", outer: "rgba(96,165,250,0.30)", spark: "#93c5fd" }    // Lv.5 Electric Cobalt
+  { main: "#a78bfa", core: "#f5f3ff", outer: "rgba(109,40,217,0.32)", spark: "#c4b5fd" },   // Lv.5 Cool Electric Violet
+  { main: "#c4b5fd", core: "#ffffff", outer: "rgba(124,58,237,0.34)", spark: "#ede9fe" }    // Lv.6 Apex Prism Violet-White
 ];
-const weaponLevelPalette = (lv) => WEAPON_LV_PALETTES[clamp(Math.floor(lv || 1), 1, 5)];
+const weaponLevelPalette = (lv) => WEAPON_LV_PALETTES[clamp(Math.floor(lv || 1), 1, 6)];
 const SECTOR_WAVES = 4;
 const BEAM_AST_TICK = 0.1; // v0.13: Ion Laser asteroid hit tick (was 0.28s)
 let selectedTechId = 'core';
@@ -303,11 +304,11 @@ const SIGNATURES = {
     short: "Ricochet Crit",
     desc: [
       "",
-      "+6% Crit · Primary shots & Ion Laser ricochet 1× to nearby foes",
-      "+10% Crit · +12% Crit DMG · 1 Ricochet bounce",
-      "+14% Crit · +20% Crit DMG · 2 Ricochet bounces",
-      "+18% Crit · +28% Crit DMG · 2 Ricochet bounces",
-      "+22% Crit · +35% Crit DMG · 3 Ricochet bounces"
+      "+6% Crit · Crits ricochet 1× at 50% damage per bounce",
+      "+10% Crit · +12% Crit DMG · crit ricochet 1× · 50% damage per bounce",
+      "+14% Crit · +20% Crit DMG · crit ricochet 2× · 50% damage per bounce",
+      "+18% Crit · +28% Crit DMG · crit ricochet 2× · 50% damage per bounce",
+      "+22% Crit · +35% Crit DMG · crit ricochet 3× · 50% damage per bounce"
     ],
     critBonus: [0, 0.06, 0.10, 0.14, 0.18, 0.22],
     critDmgBonus: [0, 0, 0.12, 0.20, 0.28, 0.35],
@@ -655,7 +656,7 @@ const PRIMARIES = {
       "+1 Center Barrel (3-shot) · +15% DMG · Brighter bolts",
       "+18% Fire Rate · Crit shots pierce +1 target",
       "+2 Wing Barrels (5-shot fan) · +15% DMG · Twin-core bolts",
-      "Hyper-Pulse: +15% Fire Rate · +20% DMG · +1 Ricochet bounce"
+      "Hyper-Pulse: +15% Fire Rate · +20% DMG · violet overdrive bolts"
     ]
   },
   spread: {
@@ -5410,7 +5411,7 @@ function drawAlly(c, a, tt) {
                 burst(run2, bx, e.y, "#e0f2fe", 4, 130, 0.2, 2.8);
                 triggerHitMods(run2, e, e.x, e.y, r.d, true, false);
               }
-              if (run2.sig === "ricochet") {
+              if (run2.sig === "ricochet" && r.crit) {
                 const bounces = SIGNATURES.ricochet.bounces[run2.sigLv || 1] || 0;
                 let from = { x: e.x, y: e.y };
                 const seen = [e];
@@ -5423,7 +5424,7 @@ function drawAlly(c, a, tt) {
                   }
                   if (!nb) break;
                   seen.push(nb);
-                  damageEnemy(run2, nb, r.d * 0.58, r.crit, false, undefined, false);
+                  damageEnemy(run2, nb, r.d * Math.pow(0.5, bk + 1), r.crit, false, undefined, false);
                   run2.ricochetBeams.push({ x0: from.x, y0: from.y, x1: nb.x, y1: nb.y, crit: r.crit, t: 0.16, maxT: 0.16 });
                   if (run2.parts.length < 80) run2.parts.push({ x: nb.x, y: nb.y, vx: rnd(-60, 60), vy: rnd(-60, 60), life: 0.16, max: 0.16, size: 2.5, color: r.crit ? "#e0f2fe" : "#8ff6ff", kind: "dot" });
                   from = { x: nb.x, y: nb.y };
@@ -5502,7 +5503,7 @@ function drawAlly(c, a, tt) {
               damageEnemy(run2, e, r.d, r.crit, true);
               if (e.kind === "asteroid" && l >= 2 && e.hp > 0) damageEnemy(run2, e, 1, false, true);
               triggerHitMods(run2, e, e.x, e.y, r.d, r.crit, true);
-              if (railRicBounces > 0 && railRicBudget > 0 && e.kind !== "asteroid") {
+              if (railRicBounces > 0 && railRicBudget > 0 && e.kind !== "asteroid" && r.crit) {
                 let from = { x: e.x, y: e.y };
                 const seen = [e];
                 for (let bk = 0; bk < railRicBounces && railRicBudget > 0; bk++) {
@@ -5515,7 +5516,7 @@ function drawAlly(c, a, tt) {
                   if (!nb) break;
                   seen.push(nb);
                   railRicBudget--;
-                  damageEnemy(run2, nb, r.d * 0.38, r.crit, false, undefined, false);
+                  damageEnemy(run2, nb, r.d * Math.pow(0.5, bk + 1), r.crit, false, undefined, false);
                   run2.ricochetBeams.push({ x0: from.x, y0: from.y, x1: nb.x, y1: nb.y, crit: r.crit, t: 0.20, maxT: 0.20 });
                   if (run2.parts.length < 80) run2.parts.push({ x: from.x, y: from.y, vx: 0, vy: 0, life: 0.16, max: 0.16, size: 16, color: "#e0f2fe", kind: "ring" });
                   from = { x: nb.x, y: nb.y };
@@ -5548,7 +5549,7 @@ function drawAlly(c, a, tt) {
         const shots = [];
         let dmgBase = 7.6;
         if (P === "twin") {
-          dmgBase = 7.8 * corePrimMul * (1 + (l >= 2 ? 0.14 : 0) + (l >= 4 ? 0.14 : 0) + (l >= 5 ? 0.18 : 0) + (isApex ? 0.22 : 0));
+          dmgBase = 7.8 * corePrimMul * (1 + (l >= 2 ? 0.14 : 0) + (l >= 4 ? 0.14 : 0) + (l >= 5 ? 0.18 : 0) + (isApex ? 0.22 : 0)) * (l >= 4 ? 0.89 : 1);
           shots.push({ dx: -7, ang: 0 }, { dx: 7, ang: 0 });
           if (l >= 2) shots.push({ dx: 0, ang: 0 });
           if (l >= 4) shots.push({ dx: -15, ang: -0.09 }, { dx: 15, ang: 0.09 });
@@ -5577,7 +5578,7 @@ function drawAlly(c, a, tt) {
           const a = -Math.PI / 2 + sh.ang;
           const bonusPierce = (P === "twin" && l >= 3 && r.crit) ? 1 : (P === "spread" && l >= 5 ? 1 : (P === "cannon" && l >= 4 ? 1 : 0));
           const sigBounce = run2.sig === "ricochet" ? SIGNATURES.ricochet.bounces[run2.sigLv || 1] : 0;
-          const bonusBounce = sigBounce + (P === "twin" && l >= 5 ? 1 : 0);
+          const bonusBounce = (run2.sig === "ricochet" && r.crit) ? sigBounce : 0;
           const bonusShrapnel = P === "spread" ? (choke + (l >= 3 ? 1 : 0)) : 0;
           const bonusSplash = P === "cannon" ? (46 + Math.min(5, l - 1) * 9) : (P === "spread" && l >= 5 ? 46 : 0);
           const projSpd = sh.spd || (P === "cannon" ? 490 : 660);
@@ -6970,13 +6971,17 @@ function drawAlly(c, a, tt) {
           }
           burst(run2, s.x, s.y, "#bfefff", 2, 80, 0.2, 2);
           if (s.bounces > 0) {
+            if (!s.hitSeen) s.hitSeen = [];
+            if (!s.hitSeen.includes(e)) s.hitSeen.push(e);
             let nb = null, nbd = 220 * 220;
-            for (const o of run2.enemies) { if (o !== e && isTargetable(o)) { const d = dist2(s.x, s.y, o.x, o.y); if (d < nbd) { nbd = d; nb = o; } } }
+            for (const o of run2.enemies) { if (o !== e && isTargetable(o) && !s.hitSeen.includes(o)) { const d = dist2(s.x, s.y, o.x, o.y); if (d < nbd) { nbd = d; nb = o; } } }
             if (nb) {
               const spd = Math.hypot(s.vx, s.vy) || 640;
               const a = Math.atan2(nb.y - s.y, nb.x - s.x);
               s.vx = Math.cos(a) * spd; s.vy = Math.sin(a) * spd;
+              s.dmg *= 0.5;
               s.bounces--; s.lastHit = e; s.bounced = true;
+              s.hitSeen.push(nb);
               run2.ricochetBeams.push({ x0: s.x, y0: s.y, x1: nb.x, y1: nb.y, crit: !!s.crit, t: 0.14, maxT: 0.14 });
               if (run2.parts.length < 80) run2.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.15, max: 0.15, size: 15, color: "#e0f2fe", kind: "ring" });
               break;
@@ -7460,11 +7465,8 @@ function drawAlly(c, a, tt) {
         c.beginPath(); c.arc(0, 0, gp.rad * (0.36 + 0.56 * (gp.life / gp.maxLife)), gp.t * 3.1, gp.t * 3.1 + TAU); c.stroke();
         c.setLineDash([]);
       }
-      c.rotate(gp.t * 6.5);
       c.fillStyle = "#1e0b38"; c.strokeStyle = "#c084fc"; c.lineWidth = 2.2;
       c.beginPath(); c.arc(0, 0, active ? 11 : 7, 0, TAU); c.fill(); c.stroke();
-      c.strokeStyle = "#818cf8"; c.lineWidth = 1.4;
-      c.beginPath(); c.arc(0, 0, active ? 6 : 4, 0, Math.PI * 1.3); c.stroke();
       c.fillStyle = "#f5d0fe"; c.beginPath(); c.arc(0, 0, 2.8, 0, TAU); c.fill();
       c.restore();
     }
@@ -7485,21 +7487,6 @@ function drawAlly(c, a, tt) {
       c.strokeStyle = collapsing ? "rgba(250,204,21,0.75)" : "rgba(192,132,252,0.62)";
       c.lineWidth = 2.2;
       c.beginPath(); c.arc(gw.x, gw.y, Math.max(14, R * p1), 0, TAU); c.stroke();
-      // 4 swirling spiral arms
-      c.strokeStyle = collapsing ? "rgba(240,171,252,0.7)" : "rgba(192,132,252,0.48)";
-      c.lineWidth = 1.8;
-      for (let arm = 0; arm < 4; arm++) {
-        const a0 = gw.t * 2.2 * dir + arm * (TAU / 4);
-        c.beginPath();
-        for (let s = 0; s <= 10; s++) {
-          const f = s / 10;
-          const rr = 14 + (R * 0.78 - 14) * f;
-          const aa = a0 + f * 1.45 * dir;
-          const px = gw.x + Math.cos(aa) * rr, py = gw.y + Math.sin(aa) * rr;
-          if (s === 0) c.moveTo(px, py); else c.lineTo(px, py);
-        }
-        c.stroke();
-      }
       // Collapse charge zone
       if (collapsing) {
         c.fillStyle = "rgba(232,121,249," + (0.12 + 0.22 * colFrac).toFixed(2) + ")";
@@ -7811,12 +7798,13 @@ function drawAlly(c, a, tt) {
         c.beginPath(); c.arc(s.x, s.y, s.r * 0.5 * sc, 0, TAU); c.fill();
       } else if (s.primary === "twin") {
         const pal = weaponLevelPalette(s.plv || 1);
+        const twinHi = (s.plv || 1) >= 5;
         c.strokeStyle = pal.outer;
-        c.lineWidth = s.r * 1.45;
+        c.lineWidth = s.r * (twinHi ? 1.7 : 1.45);
         c.lineCap = "round";
-        c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - ux * 16, s.y - uy * 16); c.stroke();
+        c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - ux * (twinHi ? 26 : 16), s.y - uy * (twinHi ? 26 : 16)); c.stroke();
         c.save(); c.translate(s.x, s.y); c.rotate(ang);
-        const w = s.r * 0.85, len = s.r * 3.05;
+        const w = s.r * (twinHi ? 0.95 : 0.85), len = s.r * (twinHi ? 3.7 : 3.05);
         c.fillStyle = pal.main;
         c.beginPath();
         c.moveTo(0, -len * 0.6); c.lineTo(w, len * 0.35); c.lineTo(0, len * 0.15); c.lineTo(-w, len * 0.35);
@@ -7824,6 +7812,14 @@ function drawAlly(c, a, tt) {
         c.globalAlpha = PS_CORE;
         c.fillStyle = s.crit ? "#ffffff" : pal.core;
         c.fillRect(-w * 0.38, -len * 0.42, w * 0.76, len * 0.58);
+        if (twinHi) {
+          c.strokeStyle = pal.spark;
+          c.lineWidth = 1.3;
+          c.beginPath();
+          c.moveTo(-w * 1.15, len * 0.05); c.lineTo(0, -len * 0.28); c.lineTo(w * 1.15, len * 0.05);
+          c.moveTo(-w * 0.85, len * 0.42); c.lineTo(0, len * 0.12); c.lineTo(w * 0.85, len * 0.42);
+          c.stroke();
+        }
         c.restore();
       } else {
         // Ricochet / overdrive / aux / shrapnel / Kestrel shots: cool ice-cyan (was warm gold)
@@ -8243,35 +8239,6 @@ function drawAlly(c, a, tt) {
         c.globalAlpha = lifeA * 0.35 * (1 - pk2);
         c.beginPath(); c.arc(0, 0, 12 + (R - 12) * pk2, 0, TAU); c.stroke();
         c.globalAlpha = lifeA;
-        // directional swirl arcs with arrowheads showing the push direction
-        c.rotate(gw.ang);
-        for (let k = 0; k < 3; k++) {
-          const a0 = (k * TAU) / 3;
-          const rr = R * 0.58;
-          c.strokeStyle = "rgba(192,132,252,0.85)"; c.lineWidth = 3;
-          c.beginPath(); c.arc(0, 0, rr, a0, a0 + 1.25); c.stroke();
-          const ae = dir > 0 ? a0 + 1.25 : a0;
-          const hx = Math.cos(ae) * rr, hy = Math.sin(ae) * rr;
-          const tang = ae + (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-          c.fillStyle = "#f3e8ff";
-          c.beginPath();
-          c.moveTo(hx + Math.cos(tang) * 8, hy + Math.sin(tang) * 8);
-          c.lineTo(hx + Math.cos(tang + 2.5) * 5, hy + Math.sin(tang + 2.5) * 5);
-          c.lineTo(hx + Math.cos(tang - 2.5) * 5, hy + Math.sin(tang - 2.5) * 5);
-          c.closePath(); c.fill();
-        }
-        // outward chevrons
-        c.strokeStyle = "rgba(233,213,255,0.6)"; c.lineWidth = 1.8;
-        c.beginPath();
-        for (let k = 0; k < 4; k++) {
-          const a = (k * TAU) / 4 + Math.PI / 4;
-          const ca = Math.cos(a), sa = Math.sin(a);
-          const r0 = R * 0.80, r1 = R * 0.93;
-          c.moveTo(ca * r0 - sa * 6, sa * r0 + ca * 6);
-          c.lineTo(ca * r1, sa * r1);
-          c.lineTo(ca * r0 + sa * 6, sa * r0 - ca * 6);
-        }
-        c.stroke();
         c.fillStyle = "rgba(168,85,247,0.35)";
         c.beginPath(); c.arc(0, 0, 13, 0, TAU); c.fill();
         c.fillStyle = "rgba(216,180,254,0.9)";
@@ -9330,7 +9297,7 @@ function drawAlly(c, a, tt) {
             if (cp) dr.appendChild(h("div", "mt4", "⚡ Combo (" + cp.name + "): " + cp.short));
             if (c.kind === "primary" && PRIMARIES[c.id]) {
               dr.appendChild(h("div", "mt4", "Role: " + PRIMARIES[c.id].desc));
-              if (run.sig === "ricochet") dr.appendChild(h("div", "mt4", "Ricochet: bounces on hit across all primaries."));
+              if (run.sig === "ricochet") dr.appendChild(h("div", "mt4", "Ricochet: Viper crits bounce to nearby foes at 50% damage per bounce."));
             }
             b.appendChild(dr);
           }
