@@ -17,7 +17,7 @@ const hudCoresEl = document.getElementById('hud-cores');
 const hudTrackEl = document.getElementById('hud-track');
 let stars = [];
 let run = null;
-const VERSION = 'v0.29.1';
+const VERSION = 'v0.29.2';
 let hudBtnsBottom = 0;
 let expandedInfoKey = null;
 let lastHudSig = "";
@@ -257,8 +257,8 @@ const bossTechFloorMul = (s) => 1 + Math.min(1.45, 0.028 * totalTechRanksOf(s));
 const diffOf = () => (run && run.diff && DIFFS[run.diff]) || DIFFS[save && save.difficulty] || DIFFS.standard;
 const SHIP_IDS = ["viper", "bastion", "swarm", "phantom"];
 const SHIPS = {
-  viper: { name: "Viper Mk.IV", role: "Interceptor", sig: "ricochet", speed: 1.22, hull: 80, shield: 18, regen: 1, hitR: 7, color: "#4de3ff", blurb: "Fast and nimble with a tight hitbox. Exclusive Signature: Ricochet Crit Matrix (escalating crit & bouncing primary shots).", tags: ["Twin Pulse", "Ricochet Crit", "Light hull"] },
-  bastion: { name: "Bastion", role: "Dreadnought", sig: "nova", speed: 0.86, hull: 150, shield: 36, regen: 0.9, hitR: 13, color: "#ffb347", blurb: "Heavy hull and shield with a Tri-Spread Cannon. Exclusive Signature: Reactive EMP Nova (per-wave automatic bullet-clear saves).", tags: ["Tri-Spread", "Reactive EMP", "Heavy hull"] },
+  viper: { name: "Viper Mk.IV", role: "Interceptor", sig: "ricochet", speed: 1.22, hull: 80, shield: 18, regen: 1, hitR: 7, color: "#4de3ff", blurb: "Fast and nimble with a tight hitbox. Exclusive Signature: Ricochet Crit Matrix (escalating crit & bouncing primary shots).", tags: ["Pulse Repeater", "Ricochet Crit", "Light hull"] },
+  bastion: { name: "Bastion", role: "Dreadnought", sig: "nova", speed: 0.86, hull: 150, shield: 36, regen: 0.9, hitR: 13, color: "#ffb347", blurb: "Heavy hull and shield with a Scatter Burst Cannon. Exclusive Signature: Reactive EMP Nova (per-wave automatic bullet-clear saves).", tags: ["Scatter Burst", "Reactive EMP", "Heavy hull"] },
   swarm: { name: "Swarmkeeper", role: "Carrier", sig: "drones", speed: 1, hull: 110, shield: 26, regen: 1.6, hitR: 10, color: "#9dff6a", blurb: "Carrier chassis with fast shield regen. Exclusive Signature: Wingman Drone Squadron (scales up to 5 autonomous homing drones).", tags: ["Wingman Drones", "Fast regen", "Carrier"] },
   phantom: { name: "Phantom Mk.IX", role: "Stealth Trophy", sig: "phase", speed: 1.14, hull: 95, shield: 24, regen: 1.25, hitR: 8, color: "#ff5c9e", blurb: "Unlockable stealth hull with Kinetic Piercing Railgun. Exclusive Signature: Phantom Flow (weave close to bullets in a tight halo ring for up to 30 fast-decaying stacks: +25% Fire Rate & +30% Crit).", tags: ["Piercing Rail", "Phantom Flow", "Trophy Hull"] }
 };
@@ -537,7 +537,7 @@ const TECH = [
   { id: "aoe", tier: 3, group: "Weapons", name: "Plasma Detonation", max: 2, costs: [560, 980], keyCosts: [1, 2], req: { fire2: 1 }, desc: "Primary & rail hits trigger explosive AoE splash radius (per rank)" },
   { id: "aoe2", tier: 4, group: "Weapons", name: "Plasma Detonation II", max: 1, costs: [1400], keyCosts: [2], req: { aoe: 2 }, desc: "Primary & rail hits trigger a wider explosive AoE splash" },
   { id: "fire3", tier: 3, group: "Weapons", name: "Firepower III", max: 2, costs: [620, 1080], keyCosts: [0, 1], req: { fire2: 1 }, desc: "+8% damage to all weapons per rank" },
-  { id: "choke", tier: 3, group: "Weapons", name: "Spread Choke & Shrapnel", max: 2, costs: [600, 1050], keyCosts: [1, 2], req: { fire2: 1 }, desc: "Tri-Spread fires tighter high-impact bursts & splits shrapnel on hit (per rank)" },
+  { id: "choke", tier: 3, group: "Weapons", name: "Spread Choke & Shrapnel", max: 2, costs: [600, 1050], keyCosts: [1, 2], req: { fire2: 1 }, desc: "Scatter Burst fires tighter high-impact bursts & splits shrapnel on hit (per rank)" },
   { id: "start", tier: 4, group: "Weapons", name: "Starting Weapon Lv", max: 2, costs: [1600, 2800], keyCosts: [2, 3], req: { aoe: 1 }, desc: "Primary weapon starts +1 level higher per rank" },
   // Defense branch (left)
   { id: "hull", tier: 1, group: "Defense", name: "Hull I", max: 1, costs: [60], keyCosts: [0], req: {}, desc: "+12 max hull" },
@@ -647,7 +647,7 @@ const MINIBOSSES = {
 const MINIBOSS_IDS = ["mfrigate", "mcruiser", "mcarrier"];
 const PRIMARIES = {
   twin: {
-    name: "Twin Pulse",
+    name: "Pulse Repeater",
     desc: "Fast twin pulse bolts with a built-in crit edge",
     ranks: [
       "",
@@ -659,7 +659,7 @@ const PRIMARIES = {
     ]
   },
   spread: {
-    name: "Tri-Spread",
+    name: "Scatter Burst",
     desc: "Wide close-range flak burst with heavy impact",
     ranks: [
       "",
@@ -711,7 +711,7 @@ const PRIMARIES = {
     desc: "Close-range brawler spray · tiny weak flux droplets that slow, fade & expire at mid-close range",
     ranks: [
       "",
-      "4-droplet wide randomized spray · weak close homing · droplets slow & fade by ~40% screen height",
+      "4-droplet wide randomized spray · weak close homing · droplets slow & fade by ~32% screen height",
       "+1 Droplet (5) · +16% DMG · slightly tighter stream",
       "+1 Droplet (6) · +10% Fire Rate · stronger close tracking",
       "+1 Droplet (7) · +18% DMG · tighter stream · +range",
@@ -726,7 +726,14 @@ const spraySpec = (l) => ({
   iv: 0.092 * (l >= 3 ? 0.90 : 1) * (l >= 5 ? 0.90 : 1) * (l >= 6 ? 0.92 : 1),
   dmg: 2.35 * (1 + (l >= 2 ? 0.16 : 0) + (l >= 4 ? 0.18 : 0) + (l >= 5 ? 0.20 : 0) + (l >= 6 ? 0.16 : 0)),
   half: l >= 5 ? 0.46 : l >= 4 ? 0.49 : l >= 3 ? 0.52 : l >= 2 ? 0.56 : 0.60,
-  life: 0.80 + Math.min(5, l - 1) * 0.04 + (l >= 6 ? 0.03 : 0),
+  life: (() => {
+    // v0.29.2: shorten Flux Spray reach to 80% of the v0.29.1 integrated travel distance.
+    const life0 = 0.80 + Math.min(5, l - 1) * 0.04 + (l >= 6 ? 0.03 : 0);
+    const drag = 1.25;
+    const spd = 720 + Math.min(5, l) * 8;
+    const d0 = (spd / drag) * (1 - Math.exp(-drag * life0));
+    return -Math.log(1 - (0.8 * d0 * drag) / spd) / drag;
+  })(),
   drag: 1.25,
   spd: 720 + Math.min(5, l) * 8,
   homeR: 120 + Math.min(5, l) * 6,
@@ -9513,7 +9520,7 @@ function drawAlly(c, a, tt) {
       }
       const sid = save.ship;
       const sigName = SHIPS[sid] && SIGNATURES[SHIPS[sid].sig] ? SIGNATURES[SHIPS[sid].sig].name : "Signature";
-      const slotsInfo = h("div", "tiny slotsline", "Slots: 1 Primary \u00B7 1 Signature \u00B7 2 Aux \u00B7 1 Core. Starts with " + (sid === "bastion" ? "Tri-Spread" : sid === "phantom" ? "Piercing Rail" : "Twin Pulse") + " + " + sigName + " Lv 1.");
+      const slotsInfo = h("div", "tiny slotsline", "Slots: 1 Primary \u00B7 1 Signature \u00B7 2 Aux \u00B7 1 Core. Starts with " + (sid === "bastion" ? "Scatter Burst" : sid === "phantom" ? "Piercing Rail" : "Pulse Repeater") + " + " + sigName + " Lv 1.");
       acts.appendChild(slotsInfo);
       inner.appendChild(acts);
       inner.appendChild(h("p", "tiny mt", "Drag to fly · auto-fire · defeat Bosses & Vex for Keys."));
