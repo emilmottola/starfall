@@ -4,12 +4,23 @@ function freshStats() { const o = {}; for (const k of STAT_KEYS) o[k] = 0; retur
 'use strict';
 const canvas = document.getElementById('game');
 const stage = document.getElementById('stage');
+const playHud = document.getElementById('playhud');
+const playfield = document.getElementById('playfield');
 const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
+const hudWaveEl = document.getElementById('hud-wave');
+const hudTagEl = document.getElementById('hud-tag');
+const hudScoreEl = document.getElementById('hud-score');
+const hudScrapEl = document.getElementById('hud-scrap');
+const hudKeysEl = document.getElementById('hud-keys');
+const hudCoresEl = document.getElementById('hud-cores');
+const hudTrackEl = document.getElementById('hud-track');
 let stars = [];
 let run = null;
-const VERSION = 'v0.28';
-let hudBtnsBottom = 56;
+const VERSION = 'v0.29';
+let hudBtnsBottom = 0;
+let expandedInfoKey = null;
+let lastHudSig = "";
 const WEAPON_LV_PALETTES = [
   null,
   { main: "#6ee7b7", core: "#d1fae5", outer: "rgba(110,231,183,0.22)", spark: "#a7f3d0" },   // Lv.1 Soft Mint
@@ -735,7 +746,7 @@ const PUPS = {
   aegis: { name: "AEGIS WARD", dur: 5.5, color: "#38bdf8", desc: "Absorbs 2 hits (5.5s)" },
   magnet: { name: "SCRAP MAGNET", dur: 7, color: "#38bdf8", desc: "Pulls scrap & keys (2x scrap)" },
   emp: { name: "EMP CHARGE", dur: 30, color: "#38bdf8", desc: "Armed 30s: auto-blasts & clears bullets if hit" },
-  homing: { name: "HOMING", dur: 8, color: "#c084fc", desc: "Timed Homing Optics: primary shots curve toward enemies" },
+  homing: { name: "HOMING", dur: 8, color: "#c084fc", desc: "Curves shots · Laser Beam Lock · Rail Auto-Angle · Spray Swarm Lock" },
   overclock: { name: "WEAPON SURGE", dur: 11, color: "#c084fc", desc: "+1 Primary Weapon Level (Apex Lv.6 at max)" },
   kestrel: { name: "KESTREL-7", dur: 0, color: "#4de3ff", desc: "Summons Kestrel-7 escort wingman with point-defense & barrier" }
 };
@@ -2235,6 +2246,7 @@ function drawAlly(c, a, tt) {
   const setMode = (m) => {
     if (m !== mode) {
       inspectItem = null;
+      expandedInfoKey = null;
       if (m === "hangar" || m === "draft") ambientIdx = (ambientIdx + 1) % 5;
       if (m !== "hangar") { telResetArm = false; telCopyMsg = ""; }
     }
@@ -2417,16 +2429,40 @@ function drawAlly(c, a, tt) {
     }
     return "ambient" + ((ambientIdx % 5) + 1);
   };
+  const currentTrackLabel = () => {
+    if (save && save.musicMuted) return "♪ muted";
+    const k = activeTrackKey || (typeof desiredMusic === "function" ? desiredMusic() : null) || "menu";
+    return "♪ " + k;
+  };
+  let lastTrackLabel = "";
+  const updateTrackPills = (force) => {
+    const lbl = currentTrackLabel();
+    const isMuted = !!(save && save.musicMuted);
+    if (!force && lbl === lastTrackLabel) return;
+    lastTrackLabel = lbl;
+    if (hudTrackEl) {
+      hudTrackEl.textContent = lbl;
+      hudTrackEl.hidden = false;
+      hudTrackEl.classList.toggle("muted", isMuted);
+    }
+    const pills = document.querySelectorAll("[data-track-pill]");
+    for (let i = 0; i < pills.length; i++) {
+      pills[i].textContent = lbl;
+      pills[i].classList.toggle("muted", isMuted);
+    }
+  };
   const syncMusicNow = () => {
     const want = musicUnlocked ? desiredMusic() : null;
     if (!want) {
       activeTrackKey = null;
       musicTransitionToken++;
       stopAllMusicExcept(null);
+      updateTrackPills(false);
       return;
     }
     const switched = want !== activeTrackKey;
     activeTrackKey = want;
+    updateTrackPills(false);
     stopAllMusicExcept(want);
     const el = getMusicEl(want);
     if (!el) return;
@@ -2475,6 +2511,7 @@ function drawAlly(c, a, tt) {
       if (activeTrackKey !== null) {
         activeTrackKey = null;
         musicTransitionToken++;
+        updateTrackPills(false);
       }
       stopAllMusicExcept(null);
       return;
@@ -2508,14 +2545,19 @@ function drawAlly(c, a, tt) {
   const clearDrag = () => { if (run) run.drag = null; };
   const measure = (force) => {
     const vv = window.visualViewport;
-    // Hub chrome: size to the play area under the shared top bar / freshness line,
-    // not the whole window. Falls back to the viewport on an unwrapped page or during fullscreen transition.
     const play = document.getElementById('game-play');
     const inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
     const rawW = (!inFs && play && play.clientWidth > 10) ? play.clientWidth : (vv && vv.width > 10 ? vv.width : window.innerWidth);
     const rawH = (!inFs && play && play.clientHeight > 10) ? play.clientHeight : (vv && vv.height > 10 ? vv.height : window.innerHeight);
-    const nw = Math.max(240, Math.round(Math.min(rawW || window.innerWidth || 390, 480)));
-    const nh = Math.max(320, Math.round(rawH || window.innerHeight || 720));
+    const stageW = Math.max(240, Math.round(Math.min(rawW || window.innerWidth || 390, 480)));
+    const desktopCap = (!inFs && (rawW || window.innerWidth || 0) > 540 && (rawH || window.innerHeight || 0) > 920) ? 860 : (rawH || window.innerHeight || 720);
+    const stageH = Math.max(320, Math.round(Math.min(rawH || window.innerHeight || 720, desktopCap)));
+    stage.style.width = stageW + 'px';
+    stage.style.height = stageH + 'px';
+    const hudH = (playHud && !playHud.hidden) ? Math.round(playHud.getBoundingClientRect().height || 42) : 0;
+    const pfRect = playfield ? playfield.getBoundingClientRect() : null;
+    const nw = stageW;
+    const nh = Math.max(260, Math.round((pfRect && pfRect.height > 40) ? pfRect.height : (stageH - hudH)));
     const changed = !(size.w === nw && size.h === nh);
     if (changed || force) {
       size = { w: nw, h: nh };
@@ -2523,24 +2565,16 @@ function drawAlly(c, a, tt) {
     }
   };
   const updateHudBtnsBottom = () => {
-    if (!hudBtns || !canvas) return;
-    const cr = canvas.getBoundingClientRect();
-    const hr = hudBtns.getBoundingClientRect();
-    if (hr.height > 0 && cr.height > 0) {
-      hudBtnsBottom = Math.ceil((hr.bottom - cr.top) * (size.h / cr.height));
-    }
+    hudBtnsBottom = 0;
   };
   const onResize = (forceRefresh) => {
-    stage.style.width = size.w + 'px';
-    stage.style.height = size.h + 'px';
-    requestAnimationFrame(updateHudBtnsBottom);
     const run2 = run;
     if (run2) {
       const oldH = Math.max(1, run2.h || size.h);
       const fy = run2.py / oldH;
       run2.w = size.w; run2.h = size.h; run2.py = fy * size.h;
       run2.px = clamp(run2.px, 16, size.w - 16);
-      run2.py = clamp(run2.py, 60, size.h - 42);
+      run2.py = clamp(run2.py, 24, size.h - 42);
     }
     if (forceRefresh && canvas) {
       const dpr = Math.min(1.5, window.devicePixelRatio || 1);
@@ -2726,7 +2760,7 @@ function drawAlly(c, a, tt) {
         }
       }
       run2.banner = "WAVE " + n + "  \u00B7  " + run2.bossLabel;
-      run2.bannerSub = BOSSES[info.type].sub + (info.type === "dread" ? " · hull deploys mines · wing pods unlock when deployed (Right = Mortar, Left = Sweep)" : info.type === "hive" ? " · kill Swarm Pods for Cells — each Cell launches a bolt that shatters a rotating shield segment!" : info.type === "prism" ? " · thread rotating prism wheels & sweeping crystal corridors" : info.type === "leviathan" ? " · gravity wells curve shots & collapse into shockwaves" : " · intercept heavy escort wings & dodge chained lightning lanes");
+      run2.bannerSub = BOSSES[info.type].sub + (info.type === "dread" ? " · Break wing pods when deployed" : info.type === "hive" ? " · Break Swarm Pods to shatter shield" : info.type === "prism" ? " · Thread rotating prism wheels" : info.type === "leviathan" ? " · Dodge gravity wells & gates" : " · Dodge storm sweeps & lightning");
         } else {
       if ((n - 1) % SECTOR_WAVES === 0) {
         run2.sectorRerolls = (save.tech && save.tech.free_reroll) || 0;
@@ -2779,14 +2813,14 @@ function drawAlly(c, a, tt) {
         run2.enemies.push(sm);
         if (!run2.mini) run2.mini = sm;
         run2.miniSpawned = true;
-        pop(run2, run2.w / 2, 112, "MINIBOSS: SOLAR LANCE CRUISER", "#ff9b38", 14);
+        pop(run2, run2.w / 2, 54, "MINIBOSS", "#ff9b38", 13);
         radioMsg(run2, "TACTICAL", "Destroy the Solar Lance Cruiser to shut down the flare lanes!", "#ff9b38", 3.6);
       } else if (hasMut(run2, "laser_grid")) {
         const pm = mkEnemy(run2, "mprism", run2.w * 0.5, -48, 0);
         run2.enemies.push(pm);
         if (!run2.mini) run2.mini = pm;
         run2.miniSpawned = true;
-        pop(run2, run2.w / 2, 112, "MINIBOSS: PRISM RELAY CARRIER", "#ff4d9e", 14);
+        pop(run2, run2.w / 2, 54, "MINIBOSS", "#ff4d9e", 13);
         radioMsg(run2, "TACTICAL", "Destroy the Prism Relay Carrier to take the laser grid offline!", "#ff4d9e", 3.6);
       }
       run2.flankT = 5;
@@ -2794,7 +2828,7 @@ function drawAlly(c, a, tt) {
       run2.sideT = theme.id === "crossfire_corridor" ? 1.4 : 2;
       const mutNames = (run2.mutators && run2.mutators.length ? run2.mutators : [run2.mutator]).map((id) => (MUTS.find((m) => m.id === id) || MUTS[mi]).name);
       run2.banner = "WAVE " + n + "  \xB7  " + theme.name;
-      run2.bannerSub = theme.desc + " · " + mutNames.join(" + ") + (run2.threatLv > 0 ? " · THREAT " + run2.threatLv : "") + (n === 1 && (run2.coreLv || 0) > 0 && CORE_PASSIVES[run2.coreLv] ? "  ·  ✦ CORE LV" + run2.coreLv + ": " + CORE_PASSIVES[run2.coreLv].name : "");
+      run2.bannerSub = mutNames.join(" + ") + (run2.threatLv > 0 ? " · THREAT " + run2.threatLv : "") + (n === 1 && (run2.coreLv || 0) > 0 && CORE_PASSIVES[run2.coreLv] ? " · ✦ " + CORE_PASSIVES[run2.coreLv].name : "");
     }
     run2.bannerT = 2.4;
     if (run === run2) saveRunCheckpoint("play");
@@ -3211,7 +3245,7 @@ function drawAlly(c, a, tt) {
       run2.pups.push({ x: e.x, y: e.y, vy: 50, kind: pk, t: 0 });
       run2.pupDropCd = 9.5;
     }
-    pop(run2, e.x, e.y - 34, "VEX DOWN · +" + vKeys + " KEY" + (vKeys > 1 ? "S" : "") + " · SCRAP CACHE", "#ff6b85", 15);
+    pop(run2, e.x, e.y - 30, "VEX DOWN +" + vKeys + " ⚷", "#ff6b85", 14);
     radioMsg(run2, "VEX", "Tch — next time you won\u2019t be so lucky.", "#ff4d6d", 3.6);
     burst(run2, e.x, e.y, "#ffb347", 30, 260, 0.8, 5);
     burst(run2, e.x, e.y, "#ff2e4d", 18, 200, 0.7, 4);
@@ -3273,7 +3307,7 @@ function drawAlly(c, a, tt) {
     if (e.kind === "volatile") {
       const bCnt = Math.min(10, 6 + Math.floor(run2.wave / 4) + ((run2.threatLv || 0) >= 2 ? 2 : 0));
       run2.deathBursts.push({ x: e.x, y: e.y, t: 0, dur: 0.28, count: bCnt, spd: eShotSpd(run2, 185), ang0: rnd(0, TAU) });
-      pop(run2, e.x, e.y - 18, "VOLATILE!", "#ff6b3d", 11);
+      /* quiet */
       sfx("sawtooth", 520, 180, 0.22, 0.06);
     }
     if (e.kind === "boss") {
@@ -3284,14 +3318,14 @@ function drawAlly(c, a, tt) {
       recordContract("boss", 1);
       if (run2.featuredId === "key_rush" && run2.wave === SECTOR_WAVES) {
         dropKey(run2, e.x + 18, e.y, 1);
-        pop(run2, e.x, e.y - 44, "KEY RUSH +1 ⚷", "#ffd24c", 14);
+        pop(run2, e.x, e.y - 30, "+1 ⚷", "#ffd24c", 13);
       }
       if (threatUnlocked(save) && (run2.threatLv || 0) >= 1) {
         const tl = run2.threatLv;
         const baseCores = tl >= 5 ? 3 : tl >= 3 ? 2 : 1;
         const bonusCore = (save.tech.apex_salvage || 0) > 0 && Math.random() < 0.15 * save.tech.apex_salvage * tl ? 1 : 0;
         dropCore(run2, e.x - 16, e.y, baseCores + bonusCore);
-        pop(run2, e.x, e.y - 62, "+" + (baseCores + bonusCore) + " ✦ STAR CORE" + (baseCores + bonusCore > 1 ? "S" : ""), "#e879f9", 15);
+        pop(run2, e.x, e.y - 42, "+" + (baseCores + bonusCore) + " ✦", "#e879f9", 14);
       }
       syncProgression(run2, false);
     }
@@ -3311,15 +3345,15 @@ function drawAlly(c, a, tt) {
       if (e.kind === "msolar") {
         run2.solarFlares = [];
         dropScrap(run2, e.x, e.y, 18);
-        pop(run2, run2.w * 0.5, 130, "SOLAR LANCE DESTROYED!", "#ffd24c", 15);
+        /* quiet */
         sfx("triangle", 520, 140, 0.35, 0.09);
       } else if (e.kind === "mprism") {
         run2.orbitalLasers = [];
         dropScrap(run2, e.x, e.y, 18);
-        pop(run2, run2.w * 0.5, 130, "LASER GRID OFFLINE!", "#7fe8ff", 15);
+        /* quiet */
         sfx("triangle", 640, 160, 0.35, 0.09);
       }
-      pop(run2, e.x, e.y - 30, "DATA KEY!", "#ffd24c", 15);
+      pop(run2, e.x, e.y - 26, "+1 ⚷", "#ffd24c", 13);
     }
     if (isVex) {
       run2.st.rivalDefeats++;
@@ -3342,7 +3376,7 @@ function drawAlly(c, a, tt) {
         run2.pups.push({ x: e.x, y: e.y, vy: 50, kind: pk, t: 0 });
         run2.pupDropCd = 5.5;
       }
-      pop(run2, e.x, e.y - 34, "VEX DOWN · +" + vKeys + " KEY" + (vKeys > 1 ? "S" : "") + " · SCRAP CACHE", "#ff6b85", 15);
+      pop(run2, e.x, e.y - 30, "VEX DOWN +" + vKeys + " ⚷", "#ff6b85", 14);
       radioMsg(run2, "VEX", "Tch — next time you won\u2019t be so lucky.", "#ff4d6d", 3.6);
     }
     if (e.kind === "pod" && run2.boss && run2.boss.btype === "hive" && (run2.bossPhase || 1) >= 2) {
@@ -3358,10 +3392,10 @@ function drawAlly(c, a, tt) {
           if (Math.random() < (hb >= 2 ? 0.45 : 0.25)) {
             const heal = Math.min(10, Math.max(0, run2.maxHull - run2.hull));
             run2.hull = Math.min(run2.maxHull, run2.hull + 10);
-            pop(run2, e.x, e.y - 22, heal > 0 ? "+10 HULL REPAIR" : "HULL FULL", "#f0fdf4", 12);
+            if (heal > 0) pop(run2, e.x, e.y - 22, "+10 HULL", "#f0fdf4", 11);
           }
         }
-        pop(run2, e.x, e.y - 10, "CHAMPION DOWN!", "#ffd24c", 13);
+        /* quiet */
       }
       if (run2.featuredId === "bounty_viper" && run2.ship === "viper") scAmt = Math.ceil(scAmt * 1.25);
       if (run2.featuredId === "salvage_surge" && e.kind === "asteroid") scAmt = Math.ceil(scAmt * 1.30);
@@ -3380,7 +3414,7 @@ function drawAlly(c, a, tt) {
         run2.pupDropCd = 9.5;
       }
     }
-    if ((save.tech.keyfind || 0) > 0 && (isMini || e.kind === "elite") && Math.random() < 0.15) { dropKey(run2, e.x, e.y, 1); pop(run2, e.x + 20, e.y - 18, "KEY FOUND", "#ffd24c", 11); }
+    if ((save.tech.keyfind || 0) > 0 && (isMini || e.kind === "elite") && Math.random() < 0.15) { dropKey(run2, e.x, e.y, 1); }
     if (e.kind === "splitter") {
       for (let k = 0; k < 2; k++) run2.enemies.push(mkEnemy(run2, "frag", e.x + (k === 0 ? -10 : 10), e.y, k === 0 ? -60 : 60));
     }
@@ -3409,7 +3443,7 @@ function drawAlly(c, a, tt) {
         e.wreck = false;
         e.hp = 0;
         const sweep = e.role === "sweep";
-        pop(run2, e.x, e.y - 24, sweep ? "SWEEP DESTROYED!" : "MINES DESTROYED!", "#ffd23f", 15);
+        /* quiet */
         burst(run2, e.x, e.y, "#ffb347", 24, 240, 0.65, 4.5);
         run2.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.38, max: 0.38, size: 42, color: "#ffd24c", kind: "ring" });
         dropScrap(run2, e.x, e.y, 8);
@@ -3422,7 +3456,7 @@ function drawAlly(c, a, tt) {
         }
         radioMsg(run2, "TACTICAL", sweep ? "Sweep Emitter destroyed — sweep beams offline." : "Mortar Pod destroyed — mortar volleys offline.", "#ffd23f", 3);
         sfx("boom", 700, 60, 0.5, 0.2);
-      } else pop(run2, e.x, e.y - 20, "TURRET DOWN", "#ffd23f", 13);
+      }
     }
     if (e.kind === "boss") {
       run2.boss = null;
@@ -3430,11 +3464,11 @@ function drawAlly(c, a, tt) {
       for (const o of run2.enemies) if (o.kind === "turret") { o.hp = 0; o.wreck = false; }
       const keyCount = 1 + (e.mk >= 2 ? 1 : 0) + (save.tech.salvage > 0 && Math.random() < 0.3 * save.tech.salvage ? 1 : 0);
       dropKey(run2, e.x, e.y, keyCount);
-      pop(run2, e.x, e.y - 20, "+" + keyCount + " DATA KEY" + (keyCount > 1 ? "S" : ""), "#ffd24c", 15);
+      pop(run2, e.x, e.y - 20, "+" + keyCount + " ⚷", "#ffd24c", 14);
       const bonus = 25 * save.tech.salvage;
       if (bonus > 0) {
         dropScrap(run2, e.x, e.y, bonus / scrapMul(run2));
-        pop(run2, e.x, e.y - 42, "BOSS SALVAGE +" + bonus, "#ffd23f", 16);
+        pop(run2, e.x, e.y - 38, "+◆" + bonus, "#ffd23f", 14);
       }
       run2.eshots = [];
       run2.bioCells = [];
@@ -3516,7 +3550,7 @@ function drawAlly(c, a, tt) {
     e.pShieldMax = Math.max(1, Math.round(e.maxHp * ((e.enc || 1) >= 3 ? 0.2 : (e.enc || 1) >= 2 ? 0.24 : 0.28)));
     e.pShield = e.pShieldMax;
     e.pShieldT = VEX_PSHIELD_T;
-    pop(run2, e.x, e.y - 34, "PHASE SHIELD!", "#ff9ad5", 15);
+    /* quiet */
     burst(run2, e.x, e.y, "#ff6bd6", 16, 170, 0.45, 3.5);
     radioMsg(run2, "VEX", "Cute. Let's see you get through this.", "#ff4d6d", 3.2);
     sfx("sawtooth", 300, 1100, 0.35, 0.08);
@@ -3545,7 +3579,7 @@ function drawAlly(c, a, tt) {
       e.hp = e.hits;
       e.flash = 0.08;
       run2.st.damageDealt += dec * 10;
-      if (ap) pop(run2, e.x, e.y - e.r - 4, "AP -3", "#7fe8ff", 11);
+      /* quiet */
       if (e.hits <= 0) killEnemy(run2, e);
       return;
     }
@@ -3555,7 +3589,7 @@ function drawAlly(c, a, tt) {
         e.hitAcc = 0; e.blinkCd = 2.6;
         burst(run2, e.x, e.y, "#ff2e4d", 10, 140, 0.3, 3);
         e.x = clamp(e.x + (e.x < run2.w / 2 ? 85 : -85), 36, run2.w - 36);
-        pop(run2, e.x, e.y - 26, "BLINK!", "#ff6b85", 12);
+        /* quiet */
       }
     }
     if (e.armor > 0) dmg = Math.max(1, dmg * (1 - e.armor));
@@ -3585,7 +3619,7 @@ function drawAlly(c, a, tt) {
       if (Math.random() < 0.65) sfx("deflect", 1650, 920, 0.09, 0.05);
       run2.st.damageDealt += a;
       if (e.frontShield <= 0) {
-        pop(run2, e.x, e.y + e.r + 12, "BARRIER BROKEN", "#7fe8ff", 12);
+        /* quiet */
         burst(run2, e.x, e.y + e.r * 0.7, "#7fe8ff", 12, 150, 0.35, 3);
       }
       return true;
@@ -3594,7 +3628,7 @@ function drawAlly(c, a, tt) {
     if (e.shieldHp > 0) {
       const a = Math.min(e.shieldHp, dmg);
       e.shieldHp -= a; dmg -= a; e.flash = 0.08;
-      if (e.shieldHp <= 0) { pop(run2, e.x, e.y + e.r + 12, "SHIELD DOWN", "#9fd8ff", 11); burst(run2, e.x, e.y + e.r * 0.6, "#9fd8ff", 10, 140, 0.4, 3); }
+      if (e.shieldHp <= 0) { burst(run2, e.x, e.y + e.r * 0.6, "#9fd8ff", 10, 140, 0.4, 3); }
       if (dmg <= 0) return;
     }
     const prevHp = e.hp;
@@ -4190,7 +4224,7 @@ function drawAlly(c, a, tt) {
       run2.kestrelBarrier--;
       run2.inv = 0.55;
       run2.parts.push({ x: run2.px, y: run2.py, vx: 0, vy: 0, life: 0.35, max: 0.35, size: 52, color: "#4de3ff", kind: "ring" });
-      pop(run2, run2.px, run2.py - 38, "BARRIER BLOCK", "#4de3ff", 13);
+      /* quiet */
       sfx("sine", 1400, 900, 0.16, 0.08);
       return;
     }
@@ -4480,7 +4514,7 @@ function drawAlly(c, a, tt) {
       const warnWindow = gw.collapseWarn || 1.3;
       if (gw.life <= warnWindow && !gw.warned) {
         gw.warned = true;
-        pop(run2, gw.x, gw.y - 24, "SINGULARITY COLLAPSE!", "#f0abfc", 12);
+        /* quiet */
         sfx("sine", 180, 620, 0.35, 0.06);
       }
       if (d < gw.rad && !run2.clearPhase && !(run2.intro > 0)) {
@@ -4587,7 +4621,7 @@ function drawAlly(c, a, tt) {
         if (rb.revAt && !rb.reved && rb.t >= rb.warn + rb.revAt) {
           rb.reved = true;
           rb.rotSpd = -rb.rotSpd * 1.08;
-          pop(run2, rb.x, rb.y + 52, "REVERSE!", "#ff9ad5", 12);
+          /* quiet */
           sfx("sine", 1400, 700, 0.2, 0.04);
         }
         rb.ang += rb.rotSpd * dt;
@@ -4646,7 +4680,7 @@ function drawAlly(c, a, tt) {
         const sp = run2.enemies.find((o) => o.kind === "turret" && o.role === "sweep" && !o.wreck);
         if (sp && !sp.active) {
           sp.active = true;
-          pop(run2, sp.x, sp.y - 22, "SWEEP POD ONLINE!", "#ff5d73", 13);
+          /* quiet */
           burst(run2, sp.x, sp.y, "#ff5d73", 10, 120, 0.35, 3);
           run2.parts.push({ x: sp.x, y: sp.y, vx: 0, vy: 0, life: 0.42, max: 0.42, size: 40, color: "#ff5d73", kind: "ring" }); // v0.18 deploy ring
         }
@@ -4726,7 +4760,7 @@ function drawAlly(c, a, tt) {
       b.siegeCd = (b.siegeCd === undefined ? 8.5 : b.siegeCd) - dt;
       if (!b.sweeping && !b.siegePress && b.siegeCd <= 0) {
         b.siegePress = true; b.siegeT = 0; b.siegeCd = phase === 3 ? 9.5 : 11.5;
-        pop(run2, b.x, b.y + 48, "SIEGE ADVANCE", "#ff9f43", 12);
+        /* quiet */
       }
       const figSpd = (phase === 3 ? 0.78 : 0.62) * (b.sweeping ? 0.22 : 1);
       b.figT = (b.figT || 0) + dt * figSpd;
@@ -4747,7 +4781,7 @@ function drawAlly(c, a, tt) {
       if (mortarPod && !mortarPod.active && b.fightT >= 2.0) {
         mortarPod.active = true;
         mortarPod.mortarCd = 1.5;
-        pop(run2, mortarPod.x, mortarPod.y - 22, "MORTAR POD ONLINE!", "#ff9f43", 13);
+        /* quiet */
         burst(run2, mortarPod.x, mortarPod.y, "#ff9f43", 10, 120, 0.35, 3);
         run2.parts.push({ x: mortarPod.x, y: mortarPod.y, vx: 0, vy: 0, life: 0.42, max: 0.42, size: 40, color: "#ff9f43", kind: "ring" }); // v0.18 deploy ring
       }
@@ -4758,7 +4792,7 @@ function drawAlly(c, a, tt) {
         b.mineCd = (phase === 3 ? 3.4 : 4.2) * mkCad;
         const mx = clamp(b.x + rnd(-34, 34), 28, run2.w - 28);
         run2.mines.push({ x: mx, y: b.y + 28, vy: 38, r: 9, hp: 14, life: 7.4, arm: 0.75, shrapnel: true, amber: true });
-        pop(run2, mx, b.y + 42, "MINE DEPLOYED", "#ffaa22", 11);
+        /* quiet */
         sfx("sine", 320, 180, 0.12, 0.04);
       }
 
@@ -4831,7 +4865,7 @@ function drawAlly(c, a, tt) {
           b.carapace = true;
           b.carapaceCells = 0;
           b.shieldSegs = b.shieldMaxSegs || 3;
-          pop(run2, b.x, b.y + 52, "SHIELD REFORMED " + b.shieldSegs + "/" + b.shieldSegs, "#5dffc2", 13);
+          /* quiet */
         }
       }
       b.st -= dt;
@@ -4846,7 +4880,7 @@ function drawAlly(c, a, tt) {
           b.tx = b.x < run2.w / 2 ? run2.w - 72 : 72;
           b.ty = rnd(125, Math.min(235, run2.h * 0.30));
           b.st = 0; b.mineDrop = 0;
-          pop(run2, b.x, b.y + 50, "FLANK DIVE", "#b6ff4d", 12);
+          /* quiet */
         }
       } else if (b.state === "dash") {
         const dx = b.tx - b.x, dy = (b.ty || 165) - b.y, prevX = b.x;
@@ -4886,7 +4920,7 @@ function drawAlly(c, a, tt) {
             if (b.mk > 1) { pe.hp = Math.round(pe.hp * (1 + (b.mk - 1) * 0.28)); pe.maxHp = pe.hp; }
             run2.enemies.push(pe);
           }
-          pop(run2, b.x, b.y + 50, "SWARM POD", "#b6ff4d", 12);
+          /* quiet */
         }
       }
       if (useP2 && b.state !== "dash") {
@@ -4968,7 +5002,7 @@ function drawAlly(c, a, tt) {
             const rotSpd = dir * baseRot * rnd(0.75, 1.25);
             const revAt = phase === 3 && Math.random() < 0.65 ? rnd(1.4, 2.2) : 0;
             run2.rotBeams.push({ x: b.x, y: b.y, follow: b, arms: phase === 3 ? 4 : 3, ang: rnd(0, TAU), rotSpd, revAt, reved: false, t: 0, warn: warnT, dur: durT, w: 11, len: Math.max(run2.w, run2.h) + 180 });
-            pop(run2, b.x, b.y + 56, phase === 3 ? "CHAOS PRISM WHEEL" : "ROTATING PRISM", "#c79bff", 12);
+            /* quiet */
             sfx("sine", 900, 1600, 0.5, 0.05);
           }
           b.fire3 -= dt / diffOf().fire;
@@ -4992,76 +5026,75 @@ function drawAlly(c, a, tt) {
       const gy = 154 + Math.sin(b.orbT * 2) * 44;
       b.x += (gx - b.x) * Math.min(1, dt * 2.8);
       b.y += (gy - b.y) * Math.min(1, dt * 2.8);
-      b.fire5 = (b.fire5 === undefined ? 1.8 : b.fire5) - dt / diffOf().fire;
+      b.fire5 = (b.fire5 === undefined ? 1.95 : b.fire5) - dt / diffOf().fire;
       if (b.fire5 <= 0) {
-        b.fire5 = (phase === 3 ? 1.7 : 2.15) * fast;
+        b.fire5 = (phase === 3 ? 2.05 : 2.35) * fast;
         const aa = aim(run2, b.x, b.y);
         for (const sd of [-1, 1]) {
-          for (let k = -1; k <= 1; k++) eShoot(run2, b.x + sd * 42, b.y + 14, aa + sd * 0.12 + k * 0.17, spd * 0.86, 11);
+          for (let k = -1; k <= 1; k++) eShoot(run2, b.x + sd * 42, b.y + 14, aa + sd * 0.12 + k * 0.19, spd * 0.82, 11);
         }
       }
       if (useP1) {
         b.fire -= dt / diffOf().fire;
         if (b.fire <= 0) {
-          b.fire = 1.42 * fast;
+          b.fire = (phase === 3 ? 1.68 : 1.52) * fast;
           const arcStart = b.spin;
-          const cnt = phase === 3 ? 9 : 8;
-          for (let k = 0; k < cnt; k++) eShoot(run2, b.x, b.y, arcStart + k * 0.31, spd * 0.78, 11);
+          const cnt = phase === 3 ? 8 : 7;
+          for (let k = 0; k < cnt; k++) eShoot(run2, b.x, b.y, arcStart + k * 0.36, spd * 0.76, 11);
         }
-        b.fire4 = (b.fire4 || 1.4) - dt;
-        const maxWells = phase === 3 ? 3 : phase === 2 ? 2 : 1;
+        b.fire4 = (b.fire4 || 1.6) - dt;
+        const maxWells = phase === 3 ? 2 : phase === 2 ? 2 : 1;
         if (b.fire4 <= 0 && run2.wells.length < maxWells) {
-          b.fire4 = (phase === 3 ? 3.8 : 4.4) * mkCad;
+          b.fire4 = (phase === 3 ? 4.5 : 4.8) * mkCad;
           const wx = run2.wells.length === 0 ? rnd(80, run2.w - 80) : (run2.wells[0].x < run2.w / 2 ? rnd(run2.w * 0.58, run2.w - 75) : rnd(75, run2.w * 0.42));
           const wy = rnd(run2.h * 0.38, run2.h * 0.64);
-          const rad = phase === 3 ? 185 : 170;
-          run2.wells.push({ x: wx, y: wy, r: rad, rad, str: 132 * mkb, t: 0, life: 5.5, maxLife: 5.5, collapseWarn: 1.3, burstCnt: phase === 3 ? 12 : 10, spinDir: Math.random() < 0.5 ? 1 : -1 });
-          pop(run2, b.x, b.y + 54, "SINGULARITY WELL", "#d8b4fe", 13);
+          const rad = phase === 3 ? 168 : 162;
+          const wellStr = (phase === 3 ? 104 : 112) * Math.min(1.22, mkb);
+          run2.wells.push({ x: wx, y: wy, r: rad, rad, str: wellStr, t: 0, life: 5.2, maxLife: 5.2, collapseWarn: 1.3, burstCnt: phase === 3 ? 10 : 8, spinDir: Math.random() < 0.5 ? 1 : -1 });
           sfx("sine", 240, 110, 0.5, 0.08);
         }
       }
       if (useP2) {
         const spawnGate = (prevGap) => {
-          const slots = 11;
+          const slots = 10;
           let gap = Math.floor(rnd(1, slots - 3));
           if (typeof prevGap === "number" && Math.abs(gap - prevGap) < 3) {
             gap = prevGap < slots / 2 ? Math.min(slots - 4, prevGap + 4) : Math.max(1, prevGap - 4);
           }
           b.lastGap = gap;
-          const oscAmp = phase === 3 ? 34 : 24;
-          const oscFreq = rnd(2.2, 3.1);
+          const oscAmp = phase === 3 ? 26 : 22;
+          const oscFreq = rnd(2.1, 2.8);
           const oscPh = rnd(0, TAU);
           for (let k = 0; k < slots; k++) {
             if (k >= gap && k <= gap + 2) continue;
             const sx = 20 + k * ((run2.w - 40) / (slots - 1));
-            eShoot(run2, sx, b.y + 28, Math.PI / 2, spd * 0.80, 12, { baseX: sx, oscAmp, oscFreq, oscPh, t: 0 });
+            eShoot(run2, sx, b.y + 28, Math.PI / 2, spd * 0.78, 12, { baseX: sx, oscAmp, oscFreq, oscPh, t: 0 });
           }
         };
         if ((b.gateQueue || 0) > 0) {
           b.gateT -= dt;
           if (b.gateT <= 0) {
             b.gateQueue--;
-            b.gateT = phase === 3 ? 0.66 : 0.78;
+            b.gateT = phase === 3 ? 0.82 : 0.85;
             spawnGate(b.lastGap);
           }
         }
         b.fire2 -= dt / diffOf().fire;
         if (b.fire2 <= 0) {
-          b.fire2 = (phase === 3 ? 2.55 : 2.85) * fast;
+          b.fire2 = (phase === 3 ? 3.05 : 3.15) * fast;
           spawnGate(b.lastGap);
-          b.gateQueue = phase === 3 ? 2 : 1;
-          b.gateT = phase === 3 ? 0.66 : 0.78;
+          b.gateQueue = 1;
+          b.gateT = phase === 3 ? 0.82 : 0.85;
         }
         b.fire3 -= dt / diffOf().fire;
-        if (b.fire3 <= 0 && run2.mines.length < 24) {
-          b.fire3 = 3.8 * mkCad;
+        if (b.fire3 <= 0 && run2.mines.length < 14) {
+          b.fire3 = 4.6 * mkCad;
           const safeX = 22 + ((b.lastGap || 4) + 1) * ((run2.w - 44) / 9);
           for (let k = 0; k < 2; k++) {
             let mx = rnd(48, run2.w - 48);
             if (Math.abs(mx - safeX) < 56) mx = clamp(mx + (mx < run2.w / 2 ? 75 : -75), 48, run2.w - 48);
-            run2.mines.push({ x: mx, y: rnd(run2.h * 0.44, run2.h * 0.68), r: 10, hp: 14, life: 5.5, arm: 0.75, shrapnel: true, amber: true });
+            run2.mines.push({ x: mx, y: rnd(run2.h * 0.44, run2.h * 0.68), r: 10, hp: 14, life: 5.2, arm: 0.75, shrapnel: true, amber: true });
           }
-          pop(run2, b.x, b.y + 56, "VOID MINES", "#ffaa22", 12);
         }
       }
 
@@ -5071,7 +5104,7 @@ function drawAlly(c, a, tt) {
       if (!b.stormSweep && b.stormCd <= 0) {
         b.stormSweep = true; b.stormT = 0; b.stormDir = b.x < run2.w * 0.5 ? 1 : -1;
         b.stormCd = phase === 3 ? 6.2 : 8.0;
-        pop(run2, b.x, b.y + 48, "STORM SWEEP", "#ff5c8a", 12);
+        /* quiet */
       }
       if (b.stormSweep) {
         b.stormT += dt;
@@ -5102,7 +5135,7 @@ function drawAlly(c, a, tt) {
         if (b.fire4 <= 0 && run2.enemies.length < 12) {
           b.fire4 = 5.2 * mkCad;
           for (const sd of [-1, 1]) { const sc = mkEnemy(run2, "sdrone", b.x + sd * 46, b.y + 18, sd * 55); run2.enemies.push(sc); }
-          pop(run2, b.x, b.y + 48, "ESCORT WING", "#ff5c8a", 12);
+          /* quiet */
         }
       }
       if (useP2) {
@@ -5113,7 +5146,7 @@ function drawAlly(c, a, tt) {
           if (b.seq % 2 === 1) {
             b.fire2 = (phase === 3 ? 2.4 : 2.9) * mkCad;
             for (const sd of [-1, 1]) spawnEMissile(run2, b.x + sd * 40, b.y + 16, Math.PI / 2 + sd * 0.45, 195 * mkb, 16);
-            pop(run2, b.x, b.y + 52, "CLUSTER MISSILES", "#ff5c8a", 12);
+            /* quiet */
           } else {
             b.fire2 = (phase === 3 ? 2.5 : 3.0) * mkCad;
             // Telegraphed chained lightning strike corridors
@@ -5123,7 +5156,7 @@ function drawAlly(c, a, tt) {
               const lx = clamp(baseX + (li - (lanes - 1) / 2) * 96, 36, run2.w - 36);
               run2.tele.push({ x: lx, y: 0, ang: Math.PI / 2, w: 22, t: 1.05, lock: 0.25, track: false, lance: true });
             }
-            pop(run2, b.x, b.y + 52, "LIGHTNING CORRIDORS", "#7fe8ff", 12);
+            /* quiet */
             sfx("sine", 1100, 1800, 0.35, 0.06);
             const a = clamp(aim(run2, b.x, b.y), Math.PI / 2 - 0.35, Math.PI / 2 + 0.35);
             for (const ox of [-46, 46]) run2.tele.push({ x: b.x + ox, y: b.y + 20, ox, oy: 20, follow: b, ang: a, w: 15, t: 1.05, lock: 0.35, track: true, lance: true });
@@ -5204,7 +5237,8 @@ function drawAlly(c, a, tt) {
     if (run2.primary === "beam" && !(run2.intro > 0)) {
       const l = lEff;
       const emitters = l >= 5 ? [-12, 0, 12] : l >= 3 ? [-9, 9] : [0];
-      const halfW = (l >= 2 ? 6.5 : 4.5) + (isApex ? 2 : 0);
+      const beamHom = run2.pu.homing > 0;
+      const halfW = ((l >= 2 ? 6.5 : 4.5) + (isApex ? 2 : 0)) * (beamHom ? 1.20 : 1);
       const maxHits = isApex ? 3 : l >= 4 ? 2 : 1;
       const baseDps = 72 * corePrimMul * (1 + (l >= 2 ? 0.35 : 0) + (l >= 3 ? 0.45 : 0) + (l >= 4 ? 0.55 : 0) + (l >= 5 ? 0.75 : 0) + (isApex ? 0.45 : 0)) * rateMul;
       run2.beamTick += dt;
@@ -5216,15 +5250,39 @@ function drawAlly(c, a, tt) {
       for (const ox of emitters) {
         const bx = run2.px + ox;
         const by = run2.py - 18;
+        let lockT = null;
+        if (beamHom) {
+          let bestScore = Infinity;
+          for (const e of run2.enemies) {
+            if (!isTargetable(e) || e.y >= by - 8) continue;
+            const dx = Math.abs(e.x - bx);
+            if (dx > 105) continue;
+            const sc = Math.hypot(dx, (by - e.y) * 0.45) + (e.kind === "asteroid" ? 160 : 0);
+            if (sc < bestScore) { bestScore = sc; lockT = e; }
+          }
+        }
+        const rayDx = lockT ? (lockT.x - bx) : 0;
+        const rayDy = lockT ? (lockT.y - by) : -1;
+        const rayLen = Math.hypot(rayDx, rayDy) || 1;
+        const rux = rayDx / rayLen, ruy = rayDy / rayLen;
         const cands = [];
         for (const e of run2.enemies) {
           if (!isTargetable(e) || e.y >= by) continue;
-          if (Math.abs(e.x - bx) < halfW + e.r * 0.85) cands.push(e);
+          if (lockT) {
+            const ex = e.x - bx, ey = e.y - by;
+            const proj = ex * rux + ey * ruy;
+            if (proj <= 0) continue;
+            const perp = Math.abs(ex * (-ruy) + ey * rux);
+            if (perp < halfW + e.r * 0.85) cands.push(e);
+          } else {
+            if (Math.abs(e.x - bx) < halfW + e.r * 0.85) cands.push(e);
+          }
         }
         cands.sort((a, b) => b.y - a.y);
         const hits = cands.slice(0, maxHits);
         const endY = hits.length >= maxHits ? Math.max(0, hits[hits.length - 1].y) : 0;
-        const ibObj = { x: bx, y0: by, y1: endY, w: halfW * 2, lv: l, apex: isApex, hit: hits.length > 0, crit: false };
+        const endX = lockT ? (hits.length >= maxHits ? hits[hits.length - 1].x : (bx + rux * (by / Math.max(0.15, -ruy)))) : bx;
+        const ibObj = { x: bx, x1: endX, y0: by, y1: endY, w: halfW * 2, lv: l, apex: isApex, hit: hits.length > 0, crit: false, locked: !!lockT };
         run2.ionBeams.push(ibObj);
         if (doTick && hits.length > 0) {
           for (const e of hits) {
@@ -5252,7 +5310,7 @@ function drawAlly(c, a, tt) {
               }
               if (run2.sig === "ricochet") {
                 const bounces = SIGNATURES.ricochet.bounces[run2.sigLv || 1] || 0;
-                let from = { x: bx, y: e.y };
+                let from = { x: e.x, y: e.y };
                 const seen = [e];
                 for (let bk = 0; bk < bounces; bk++) {
                   let nb = null, nbd = 220 * 220;
@@ -5310,11 +5368,31 @@ function drawAlly(c, a, tt) {
         const railDmg = 52 * corePrimMul * (1 + (l >= 2 ? 0.20 : 0) + (l >= 3 ? 0.14 : 0) + (l >= 4 ? 0.18 : 0) + (l >= 5 ? 0.20 : 0) + (isApex ? 0.22 : 0));
         const extraArc = isApex ? 5 : l >= 5 ? 4 : l >= 3 ? 2 : 0;
         const railHits = new Map();
+        const railHom = run2.pu.homing > 0;
+        const railRicBounces = run2.sig === "ricochet" ? (SIGNATURES.ricochet.bounces[run2.sigLv || 1] || 0) : 0;
+        let railRicBudget = railRicBounces * 2;
+        const y0 = run2.py - 18;
         for (let k = 0; k < beams; k++) {
           const bx = beams === 1 ? run2.px : run2.px + (k - (beams - 1) / 2) * (beams === 3 ? 28 : 34);
-          run2.beams.push({ x: bx, y0: run2.py - 18, w: wdt, t: 0.20, maxT: 0.20, lv: l, kinetic: true });
+          let railAng = 0;
+          if (railHom) {
+            let bestT = null, bestD = Infinity;
+            for (const e of run2.enemies) {
+              if (!isTargetable(e) || e.y >= y0 - 10) continue;
+              const a = Math.atan2(e.x - bx, y0 - e.y);
+              if (Math.abs(a) > 0.314) continue;
+              const d = Math.hypot(e.x - bx, y0 - e.y) + (e.kind === "asteroid" ? 180 : 0);
+              if (d < bestD) { bestD = d; bestT = e; railAng = clamp(a, -0.314, 0.314); }
+            }
+          }
+          const rux = Math.sin(railAng), ruy = -Math.cos(railAng);
+          run2.beams.push({ x: bx, y0, w: wdt, t: 0.20, maxT: 0.20, lv: l, kinetic: true, ang: railAng });
           for (const e of run2.enemies) {
-            if (isTargetable(e) && e.y < run2.py && Math.abs(e.x - bx) < wdt / 2 + e.r * 0.75) {
+            if (!isTargetable(e) || e.y >= run2.py) continue;
+            const ex = e.x - bx, ey = e.y - y0;
+            const proj = ex * rux + ey * ruy;
+            const perp = Math.abs(ex * (-ruy) + ey * rux);
+            if (proj > -e.r && perp < wdt / 2 + e.r * 0.75) {
               const prevHits = railHits.get(e) || 0;
               railHits.set(e, prevHits + 1);
               const overlapMul = prevHits === 0 ? 1 : 0.45;
@@ -5322,6 +5400,25 @@ function drawAlly(c, a, tt) {
               damageEnemy(run2, e, r.d, r.crit, true);
               if (e.kind === "asteroid" && l >= 2 && e.hp > 0) damageEnemy(run2, e, 1, false, true);
               triggerHitMods(run2, e, e.x, e.y, r.d, r.crit, true);
+              if (railRicBounces > 0 && railRicBudget > 0 && e.kind !== "asteroid") {
+                let from = { x: e.x, y: e.y };
+                const seen = [e];
+                for (let bk = 0; bk < railRicBounces && railRicBudget > 0; bk++) {
+                  let nb = null, nbd = 220 * 220;
+                  for (const o of run2.enemies) {
+                    if (!isTargetable(o) || seen.includes(o)) continue;
+                    const dd = dist2(from.x, from.y, o.x, o.y);
+                    if (dd < nbd) { nbd = dd; nb = o; }
+                  }
+                  if (!nb) break;
+                  seen.push(nb);
+                  railRicBudget--;
+                  damageEnemy(run2, nb, r.d * 0.38, r.crit, false, undefined, false);
+                  run2.ricochetBeams.push({ x0: from.x, y0: from.y, x1: nb.x, y1: nb.y, crit: r.crit, t: 0.20, maxT: 0.20 });
+                  if (run2.parts.length < 80) run2.parts.push({ x: from.x, y: from.y, vx: 0, vy: 0, life: 0.16, max: 0.16, size: 16, color: "#e0f2fe", kind: "ring" });
+                  from = { x: nb.x, y: nb.y };
+                }
+              }
               if (l >= 4) {
                 const sr = 58;
                 run2.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.22, max: 0.22, size: sr, color: "#7fe8ff", kind: "ring" });
@@ -5769,7 +5866,7 @@ function drawAlly(c, a, tt) {
       }
       run2.keyDrops = run2.keyDrops.filter((kd) => !kd.got);
       for (const cd of run2.coreDrops) {
-        if (vac(cd, spd)) { const firstC = !coresDiscovered(save, run2); cd.got = true; run2.starCores++; run2.st.coresEarned = (run2.st.coresEarned || 0) + 1; burst(run2, run2.px, run2.py, "#e879f9", firstC ? 22 : 10, 160, 0.45, 3.5); if (firstC) { pop(run2, run2.px, run2.py - 56, "★ ANOMALY DISCOVERED: STAR CORE ✦", "#f0abfc", 15); radioMsg(run2, "TACTICAL", "Quantum relic recovered — Star Core ✦ unlocked in Tech Tree!", "#e879f9", 4.4); sfx("triangle", 520, 1380, 0.45, 0.10); } sfx("triangle", 980, 1960, 0.22, 0.09); }
+        if (vac(cd, spd)) { const firstC = !coresDiscovered(save, run2); cd.got = true; run2.starCores++; run2.st.coresEarned = (run2.st.coresEarned || 0) + 1; burst(run2, run2.px, run2.py, "#e879f9", firstC ? 22 : 10, 160, 0.45, 3.5); if (firstC) { pop(run2, run2.px, run2.py - 46, "★ +1 ✦ STAR CORE", "#f0abfc", 14); radioMsg(run2, "TACTICAL", "Quantum relic recovered — Star Core ✦ unlocked in Tech Tree!", "#e879f9", 4.4); sfx("triangle", 520, 1380, 0.45, 0.10); } sfx("triangle", 980, 1960, 0.22, 0.09); }
       }
       run2.coreDrops = run2.coreDrops.filter((cd) => !cd.got);
       if (run2.clearT >= 0.75) {
@@ -5892,7 +5989,7 @@ function drawAlly(c, a, tt) {
         const mkKind = MINIBOSS_IDS[Math.floor((run2.wave - 6) / SECTOR_WAVES) % MINIBOSS_IDS.length];
         const mb = mkEnemy(run2, mkKind, run2.w / 2, -45, 0);
         run2.enemies.push(mb); run2.mini = mb;
-        pop(run2, run2.w / 2, 110, "MINIBOSS: " + MINIBOSSES[mkKind].name.toUpperCase(), MINIBOSSES[mkKind].color, 14);
+        pop(run2, run2.w / 2, 54, "MINIBOSS", MINIBOSSES[mkKind].color, 13);
         sfx("sawtooth", 180, 420, 0.35, 0.08);
       }
     }
@@ -6253,7 +6350,7 @@ function drawAlly(c, a, tt) {
                 const ty = clamp(run2.py + rnd(-20, 26), 90, run2.h - 46);
                 mortar(run2, e.x, e.y + 14, tx, ty, 1.45 + k * 0.18, true);
               }
-              pop(run2, e.x, e.y + 30, "MORTAR", "#ff9f43", 11);
+              /* quiet */
               sfx("sine", 340, 160, 0.14, 0.05);
             }
           }
@@ -6404,7 +6501,7 @@ function drawAlly(c, a, tt) {
         case "mcruiser": {
           if (e.y < run2.h * 0.2) e.y += e.vy * edt;
           else e.x += Math.sin(e.t * 0.75) * 95 * edt;
-          if (e.shieldHp <= 0) { e.sRegen = (e.sRegen || 0) + edt; if (e.sRegen > 4.2) { e.shieldHp = Math.round(e.maxShieldHp * 0.5); e.sRegen = 0; pop(run2, e.x, e.y - 26, "SHIELD UP", "#6ecbff", 11); } }
+          if (e.shieldHp <= 0) { e.sRegen = (e.sRegen || 0) + edt; if (e.sRegen > 4.2) { e.shieldHp = Math.round(e.maxShieldHp * 0.5); e.sRegen = 0; } }
           e.fire -= edt / diffOf().fire;
           if (e.fire <= 0) {
             e.fire = 1.6;
@@ -6524,7 +6621,7 @@ function drawAlly(c, a, tt) {
               e.fire2 = (enc >= 3 ? 2.1 : 2.7) * (p2 ? 0.80 : 1);
               spawnEMissile(run2, e.x - 12, e.y + 16, Math.PI / 2 - 0.25, 235, 17);
               if (p2) spawnEMissile(run2, e.x + 12, e.y + 16, Math.PI / 2 + 0.25, 235, 17);
-              pop(run2, e.x, e.y + 30, p2 ? "TWIN HUNTERS" : "HUNTER POD", "#ff4d6d", 11);
+              /* quiet */
             }
           }
           if (enc >= 3 || p2) {
@@ -6539,7 +6636,7 @@ function drawAlly(c, a, tt) {
               e.tx = e.x < run2.w / 2 ? rnd(run2.w * 0.62, run2.w - 38) : rnd(38, run2.w * 0.38);
               if (enc >= 2 && run2.vexDecoys.length < (enc >= 3 ? 2 : 1)) {
                 run2.vexDecoys.push({ x: e.x, y: e.y, vx: e.x < run2.w / 2 ? -52 : 52, life: 3.4, fire: 0.45 });
-                pop(run2, e.x, e.y - 26, "HOLO-DECOY", "#ff6b85", 11);
+                /* quiet */
               }
             }
           } else {
@@ -6576,7 +6673,7 @@ function drawAlly(c, a, tt) {
         if (e.sRegen >= 3.5) {
           e.shieldHp = Math.min(e.maxShieldHp, e.shieldHp + Math.round(e.maxShieldHp * 0.6));
           e.sRegen = 0;
-          pop(run2, e.x, e.y - e.r - 10, "AEGIS UP", "#67e8f9", 10);
+          /* quiet */
         }
       }
       if (e.empCd !== undefined && e.hp > 0 && e.y > 30 && e.y < run2.h * 0.78) {
@@ -6624,8 +6721,9 @@ function drawAlly(c, a, tt) {
         if (s.life <= 0) { s.y = -999; continue; }
         const dk = Math.exp(-(s.drag || 1.15) * dt);
         s.vx *= dk; s.vy *= dk;
-        // weak close homing: only toward targets ahead, inside a short lock radius
-        let hb = null, hbd = (s.homeR || 140);
+        // weak close homing (+75% lock radius & turn rate during Homing Overclock)
+        const spHomMul = homLv > 0 ? 1.75 : 1;
+        let hb = null, hbd = (s.homeR || 140) * spHomMul;
         for (const e of run2.enemies) {
           if (!isTargetable(e) || e.y > s.y + 6) continue;
           const d = Math.max(0, Math.hypot(e.x - s.x, e.y - s.y) - e.r);
@@ -6637,7 +6735,7 @@ function drawAlly(c, a, tt) {
           let diff = Math.atan2(hb.y - s.y, hb.x - s.x) - cur;
           while (diff > Math.PI) diff -= TAU;
           while (diff < -Math.PI) diff += TAU;
-          const turn = (s.turn || 1.5) * dt;
+          const turn = (s.turn || 1.5) * spHomMul * dt;
           const na = cur + clamp(diff, -turn, turn);
           s.vx = Math.cos(na) * spd; s.vy = Math.sin(na) * spd;
         }
@@ -6666,7 +6764,7 @@ function drawAlly(c, a, tt) {
       for (const em of run2.emissiles) {
         if (em.hp > 0 && dist2(s.x, s.y, em.x, em.y) < (em.r + s.r + 4) * (em.r + s.r + 4)) {
           em.hp -= s.dmg; burst(run2, em.x, em.y, "#ff7b9c", 3, 90, 0.25, 2);
-          if (em.hp <= 0) { em.dead = true; run2.score += 35 * diffOf().reward; pop(run2, em.x, em.y - 10, "INTERCEPT", "#7fe8ff", 10); }
+          if (em.hp <= 0) { em.dead = true; run2.score += 35 * diffOf().reward; }
           s.y = -999; hitHazard = true; break;
         }
       }
@@ -6708,7 +6806,15 @@ function drawAlly(c, a, tt) {
           if (s.bounces > 0) {
             let nb = null, nbd = 220 * 220;
             for (const o of run2.enemies) { if (o !== e && isTargetable(o)) { const d = dist2(s.x, s.y, o.x, o.y); if (d < nbd) { nbd = d; nb = o; } } }
-            if (nb) { const spd = Math.hypot(s.vx, s.vy) || 640; const a = Math.atan2(nb.y - s.y, nb.x - s.x); s.vx = Math.cos(a) * spd; s.vy = Math.sin(a) * spd; s.bounces--; s.lastHit = e; break; }
+            if (nb) {
+              const spd = Math.hypot(s.vx, s.vy) || 640;
+              const a = Math.atan2(nb.y - s.y, nb.x - s.x);
+              s.vx = Math.cos(a) * spd; s.vy = Math.sin(a) * spd;
+              s.bounces--; s.lastHit = e; s.bounced = true;
+              run2.ricochetBeams.push({ x0: s.x, y0: s.y, x1: nb.x, y1: nb.y, crit: !!s.crit, t: 0.14, maxT: 0.14 });
+              if (run2.parts.length < 80) run2.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.15, max: 0.15, size: 15, color: "#e0f2fe", kind: "ring" });
+              break;
+            }
           }
           if (s.pierce > 0) { s.pierce--; s.lastHit = e; }
           else {
@@ -6914,7 +7020,7 @@ function drawAlly(c, a, tt) {
       kd.x += kd.vx * dt; kd.y += kd.vy * dt;
       if (d < 26) {
         kd.got = true; run2.dataKeys++; run2.st.keysEarned++;
-        pop(run2, run2.px, run2.py - 36, "+1 DATA KEY", "#facc15", 14);
+        pop(run2, run2.px, run2.py - 34, "+1 ⚷", "#facc15", 13);
         burst(run2, kd.x, kd.y, "#facc15", 10, 140, 0.35, 3);
         sfx("triangle", 800, 1600, 0.2, 0.08);
       }
@@ -6936,11 +7042,11 @@ function drawAlly(c, a, tt) {
         const firstC = !coresDiscovered(save, run2);
         cd.got = true; run2.starCores++; run2.st.coresEarned = (run2.st.coresEarned || 0) + 1;
         if (firstC) {
-          pop(run2, run2.px, run2.py - 56, "★ ANOMALY DISCOVERED: STAR CORE ✦", "#f0abfc", 15);
+          pop(run2, run2.px, run2.py - 46, "★ +1 ✦ STAR CORE", "#f0abfc", 14);
           radioMsg(run2, "TACTICAL", "Quantum relic recovered — Star Core ✦ unlocked in Tech Tree!", "#e879f9", 4.4);
           sfx("triangle", 520, 1380, 0.45, 0.10);
         } else {
-          pop(run2, run2.px, run2.py - 40, "+1 ✦ STAR CORE", "#e879f9", 15);
+          pop(run2, run2.px, run2.py - 36, "+1 ✦", "#e879f9", 14);
         }
         burst(run2, cd.x, cd.y, "#e879f9", 14, 170, 0.42, 3.6);
         sfx("triangle", 980, 1960, 0.25, 0.10);
@@ -7013,7 +7119,7 @@ function drawAlly(c, a, tt) {
         if (b && b.btype === "hive" && b.hp > 0) {
           burst(run2, bc.x, bc.y, "#5dffc2", 12, 160, 0.35, 3.2);
           run2.cellBolts.push({ x: run2.px, y: run2.py - 18, t: 0, done: false });
-          pop(run2, run2.px, run2.py - 36, "OVERLOAD BOLT LAUNCHED!", "#5dffc2", 13);
+          /* quiet */
           sfx("triangle", 640, 1680, 0.22, 0.09);
         }
       }
@@ -7270,28 +7376,35 @@ function drawAlly(c, a, tt) {
         const pal = weaponLevelPalette(ib.lv || 1);
         const isCrit = ib.crit || (run2.beamCritT || 0) > 0;
         // Toned-down outer halo (~0.24 alpha) + crisp sleek core so enemy bullets read effortlessly over beam
+        const ex1 = ib.x1 !== undefined ? ib.x1 : ib.x;
         c.strokeStyle = pal.outer; c.lineWidth = ib.w + (ib.apex ? 8 : 5); c.lineCap = "round";
-        c.beginPath(); c.moveTo(ib.x, ib.y0); c.lineTo(ib.x, ib.y1); c.stroke();
+        c.beginPath(); c.moveTo(ib.x, ib.y0); c.lineTo(ex1, ib.y1); c.stroke();
         c.globalAlpha = 0.42;
-        c.strokeStyle = pal.main; c.lineWidth = ib.w * 0.56;
-        c.beginPath(); c.moveTo(ib.x, ib.y0); c.lineTo(ib.x, ib.y1); c.stroke();
+        c.strokeStyle = ib.locked ? "#c084fc" : pal.main; c.lineWidth = ib.w * 0.56;
+        c.beginPath(); c.moveTo(ib.x, ib.y0); c.lineTo(ex1, ib.y1); c.stroke();
         c.globalAlpha = 0.58;
         c.strokeStyle = pal.core; c.lineWidth = Math.max(1.8, ib.w * 0.22);
-        c.beginPath(); c.moveTo(ib.x, ib.y0); c.lineTo(ib.x, ib.y1); c.stroke();
+        c.beginPath(); c.moveTo(ib.x, ib.y0); c.lineTo(ex1, ib.y1); c.stroke();
         c.globalAlpha = 1;
         if (ib.hit) {
           c.globalAlpha = 0.56;
-          c.fillStyle = isCrit ? "#e0f2fe" : pal.main;
-          c.beginPath(); c.arc(ib.x, ib.y1, ib.w * (isCrit ? 0.82 : 0.62) + Math.sin(tt * 40) * 1.5, 0, TAU); c.fill();
+          c.fillStyle = isCrit ? "#e0f2fe" : (ib.locked ? "#c084fc" : pal.main);
+          c.beginPath(); c.arc(ex1, ib.y1, ib.w * (isCrit ? 0.82 : 0.62) + Math.sin(tt * 40) * 1.5, 0, TAU); c.fill();
           c.fillStyle = "#ffffff";
-          c.beginPath(); c.arc(ib.x, ib.y1, ib.w * (isCrit ? 0.42 : 0.28), 0, TAU); c.fill();
+          c.beginPath(); c.arc(ex1, ib.y1, ib.w * (isCrit ? 0.42 : 0.28), 0, TAU); c.fill();
           c.globalAlpha = 1;
           if (isCrit) {
             c.strokeStyle = "#e0f2fe"; c.lineWidth = 2;
             const gr = ib.w * 1.05;
             c.beginPath();
-            c.moveTo(ib.x - gr, ib.y1); c.lineTo(ib.x + gr, ib.y1);
-            c.moveTo(ib.x, ib.y1 - gr); c.lineTo(ib.x, ib.y1 + gr);
+            c.moveTo(ex1 - gr, ib.y1); c.lineTo(ex1 + gr, ib.y1);
+            c.moveTo(ex1, ib.y1 - gr); c.lineTo(ex1, ib.y1 + gr);
+            c.stroke();
+          }
+          if (ib.locked) {
+            c.strokeStyle = "rgba(192,132,252,0.72)"; c.lineWidth = 1.5;
+            const lr = ib.w * 0.95 + 4;
+            poly(c, [ex1, ib.y1 - lr, ex1 + lr, ib.y1, ex1, ib.y1 + lr, ex1 - lr, ib.y1]);
             c.stroke();
           }
         }
@@ -7320,6 +7433,7 @@ function drawAlly(c, a, tt) {
       const p = 1 - a;
       const y0 = b.y0 || run2.py - 18;
       const headY = y0 * (1 - Math.min(1, p * 2.4));
+      if (b.ang) { c.save(); c.translate(b.x, y0); c.rotate(b.ang); c.translate(-b.x, -y0); }
       if (p < 0.35) {
         const mf = 1 - p / 0.35;
         c.globalAlpha = 0.44 * mf;
@@ -7361,6 +7475,7 @@ function drawAlly(c, a, tt) {
         c.beginPath(); c.arc(b.x, headY - 12, sw * 0.4, 0, TAU); c.fill();
       }
       c.globalAlpha = 1;
+      if (b.ang) c.restore();
     }
     // Aux: Cryo Lance frost crystal beams (v0.21 bigger, crisper frost visuals on lower combat layer)
     for (const cb of run2.cryoBeams || []) {
@@ -7462,7 +7577,7 @@ function drawAlly(c, a, tt) {
     // Player Bullets (v0.28: ghosted ~0.42 alpha, cool-only Lv.1 Mint -> Lv.5 Cobalt so enemy bolts pop)
     const PS_BODY = 0.42, PS_CORE = 0.56;
     for (const s of run2.pshots) {
-      c.globalAlpha = PS_BODY;
+      c.globalAlpha = s.bounced ? 0.62 : PS_BODY;
       const m = Math.hypot(s.vx, s.vy) || 1;
       const ux = s.vx / m, uy = s.vy / m;
       const ang = Math.atan2(s.vy, s.vx) + Math.PI / 2;
@@ -8135,61 +8250,34 @@ function drawAlly(c, a, tt) {
       c.fillRect(0, t, w, t2 - t); c.fillRect(0, h - t2, w, t2 - t);
       c.restore();
     }
-    // v0.24 Clean Top HUD: Shield/Hull live on the ship; left zone = Wave/Score/Currencies, right zone = #hudbtns (zero overlap on 375px+ phones)
-    const pad = 10;
-    c.fillStyle = "rgba(3,6,20,0.74)";
-    c.fillRect(0, 0, w, 56);
-    c.textAlign = "left";
-    c.fillStyle = "#dbe7ff";
-    c.font = "bold 13.5px sans-serif";
-    const waveTxt = "WAVE " + run2.wave;
-    c.fillText(waveTxt, pad, 18);
-    const subTag = (run2.threatLv > 0 ? "THREAT " + run2.threatLv : "") + (save.difficulty && save.difficulty !== "standard" ? (run2.threatLv > 0 ? " · " : "") + diffOf().name.toUpperCase() : "");
-    if (subTag) {
-      const wx = pad + c.measureText(waveTxt).width + 8;
-      c.font = "bold 9.5px sans-serif";
-      c.fillStyle = run2.threatLv > 0 ? "#e879f9" : (save.difficulty === "ace" ? "#ff8a95" : "#8dffbf");
-      c.fillText(subTag, wx, 18);
-    }
-    c.font = "11.5px sans-serif";
-    c.fillStyle = "#9fb3d9";
-    c.fillText("SCORE " + Math.floor(run2.score).toLocaleString(), pad, 34);
-    let curLx = pad;
-    const curY = 50;
-    c.font = "bold 11.5px sans-serif";
-    c.fillStyle = "#5dffc2";
-    const st = "◆ " + run2.scrap;
-    c.fillText(st, curLx, curY);
-    curLx += c.measureText(st).width + 12;
-    c.fillStyle = "#ffd24c";
-    const kt = "⚷ " + run2.dataKeys;
-    c.fillText(kt, curLx, curY);
-    curLx += c.measureText(kt).width + 12;
-    if (coresDiscovered(save, run2)) {
-      c.fillStyle = "#e879f9";
-      c.fillText("✦ " + run2.starCores, curLx, curY);
-    }
-    if (!save.musicMuted && activeTrackKey) {
-      const mLabel = "♪ " + activeTrackKey;
-      c.save();
-      c.font = "600 9.5px sans-serif";
-      const tw = Math.ceil(c.measureText(mLabel).width);
-      const pw = tw + 12, ph = 14, px = w - 8 - pw, py = Math.max(58, (hudBtnsBottom || 56) + 10);
-      c.fillStyle = "rgba(8,14,34,0.72)";
-      c.fillRect(px, py, pw, ph);
-      c.strokeStyle = "rgba(120,180,255,0.26)";
-      c.lineWidth = 1;
-      c.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
-      c.textAlign = "right";
-      c.fillStyle = "#9fb8e6";
-      c.fillText(mLabel, w - 14, py + 10.5);
-      c.restore();
+    // v0.29 Slim Non-Overlapping Top HUD: Wave/Score/Currencies/Track/Buttons live in #playhud ABOVE #playfield
+    {
+      const subTag = (run2.threatLv > 0 ? "T" + run2.threatLv : "") + (save.difficulty && save.difficulty !== "standard" ? (run2.threatLv > 0 ? "·" : "") + diffOf().name.slice(0, 3).toUpperCase() : "");
+      const showC = coresDiscovered(save, run2);
+      const scStr = Math.floor(run2.score).toLocaleString();
+      const sig = run2.wave + "|" + subTag + "|" + scStr + "|" + run2.scrap + "|" + run2.dataKeys + "|" + (showC ? run2.starCores : "-");
+      if (sig !== lastHudSig) {
+        lastHudSig = sig;
+        if (hudWaveEl) hudWaveEl.textContent = "W" + run2.wave;
+        if (hudTagEl) {
+          hudTagEl.textContent = subTag;
+          hudTagEl.style.color = run2.threatLv > 0 ? "#e879f9" : (save.difficulty === "ace" ? "#ff8a95" : "#8dffbf");
+        }
+        if (hudScoreEl) hudScoreEl.textContent = scStr;
+        if (hudScrapEl) hudScrapEl.textContent = "◆ " + run2.scrap;
+        if (hudKeysEl) hudKeysEl.textContent = "⚷ " + run2.dataKeys;
+        if (hudCoresEl) {
+          hudCoresEl.hidden = !showC;
+          if (showC) hudCoresEl.textContent = "✦ " + run2.starCores;
+        }
+      }
+      updateTrackPills(false);
     }
     {
       const act = COMBAT_BUFF_IDS.filter((k) => run2.pu[k] > 0);
       if (run2.pu.emp > 0) act.push("emp");
       if (run2.pu.magnet > 0) act.push("magnet");
-      const top = run2.boss && run2.boss.hp > 0 ? 96 : 62;
+      const top = (run2.boss && run2.boss.hp > 0) ? 46 : (run2.mini && run2.mini.hp > 0) ? 38 : 10;
       act.forEach((k, idx) => {
         const y = top + idx * 14;
         const P = PUPS[k];
@@ -8232,7 +8320,7 @@ function drawAlly(c, a, tt) {
         const yy = (((run2.t * 150 * uy + 95 + i * 97) % (h - 90)) + (h - 90)) % (h - 90) + 60;
         c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx + ux * 28, yy + uy * 28); c.stroke();
       }
-      const iy = 62;
+      const iy = 16;
       c.save(); c.translate(w / 2 - 48, iy - 3); c.rotate(ang);
       c.strokeStyle = "#7fe8ff"; c.lineWidth = 2;
       c.beginPath(); c.moveTo(-7, 0); c.lineTo(7, 0); c.lineTo(3, -4); c.moveTo(7, 0); c.lineTo(3, 4); c.stroke();
@@ -8244,7 +8332,7 @@ function drawAlly(c, a, tt) {
     }
     if (run2.boss && run2.boss.hp > 0) {
       const b = run2.boss;
-      const x0 = 16, y0 = 62, bwid = w - 32;
+      const x0 = 16, y0 = 10, bwid = w - 32;
       c.fillStyle = "rgba(0,0,0,0.55)";
       c.fillRect(x0, y0, bwid, 10);
       c.fillStyle = run2.bossPhase === 3 ? "#ff5400" : run2.bossPhase === 2 ? "#ff3b5c" : "#d64bff";
@@ -8277,7 +8365,7 @@ function drawAlly(c, a, tt) {
     }
     if (run2.mini && run2.mini.hp > 0 && !(run2.boss && run2.boss.hp > 0)) {
       const m = run2.mini;
-      const x0 = 24, y0 = 62, mwid = w - 48;
+      const x0 = 24, y0 = 10, mwid = w - 48;
       const vexBar = m.kind === "vex";
       const bh = vexBar ? 11 : 8;
       c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(x0, y0, mwid, bh);
@@ -8299,50 +8387,92 @@ function drawAlly(c, a, tt) {
       c.fillText(vexBar && (m.vl || 1) >= 4 ? "⚷⚷ RIVAL BOUNTY" : "⚷ KEY DROP", x0 + mwid - 6, y0 + ly + 11);
       c.textAlign = "center";
     }
+    const wrapCanvasLines = (txt, maxW, maxLines) => {
+      if (!txt) return [];
+      const words = String(txt).split(/\s+/);
+      const out = [];
+      let line = "";
+      for (let i = 0; i < words.length; i++) {
+        const test = line ? (line + " " + words[i]) : words[i];
+        if (c.measureText(test).width <= maxW || !line) {
+          line = test;
+        } else {
+          out.push(line);
+          line = words[i];
+          if (out.length >= maxLines - 1) {
+            const rest = words.slice(i).join(" ");
+            let cut = rest;
+            while (cut.length > 4 && c.measureText(cut).width > maxW) cut = cut.slice(0, -1);
+            out.push(cut === rest ? cut : cut.trimEnd() + "…");
+            return out;
+          }
+        }
+      }
+      if (line) out.push(line);
+      return out;
+    };
     if (run2.radio && mode === "play") {
       const rd = run2.radio;
       const ra = clamp(rd.t / 0.45, 0, 1) * clamp((rd.max - rd.t) / 0.2, 0, 1);
-      const ry = (run2.boss && run2.boss.hp > 0) || (run2.mini && run2.mini.hp > 0) ? 90 : 60;
+      const ry = (run2.boss && run2.boss.hp > 0) || (run2.mini && run2.mini.hp > 0) ? 46 : 10;
       c.save(); c.globalAlpha = ra;
-      c.fillStyle = "rgba(8,14,34,0.86)"; c.fillRect(14, ry, w - 28, 30);
-      c.fillStyle = rd.color; c.fillRect(14, ry, 4, 30);
+      c.font = "11px sans-serif";
+      const rLines = wrapCanvasLines(rd.text, w - 46, 2);
+      const rh = 18 + rLines.length * 13;
+      c.fillStyle = "rgba(8,14,34,0.88)"; c.fillRect(14, ry, w - 28, rh);
+      c.fillStyle = rd.color; c.fillRect(14, ry, 4, rh);
       c.textAlign = "left"; c.font = "bold 10px sans-serif"; c.fillStyle = rd.color;
       c.fillText(rd.sender, 24, ry + 12);
       c.font = "11px sans-serif"; c.fillStyle = "#eef4ff";
-      c.fillText(rd.text, 24, ry + 25);
+      rLines.forEach((ln, idx) => c.fillText(ln, 24, ry + 25 + idx * 13));
       c.restore();
     }
     if (toasts.length > 0 && mode === "play") {
       const tw = toasts[0];
       const ta = clamp(tw.t / 0.4, 0, 1) * clamp((tw.maxT - tw.t) / 0.2, 0, 1);
       c.save(); c.globalAlpha = ta;
-      const bw = Math.min(w - 28, 310), bx = (w - bw) / 2, by = 68;
+      const bw = Math.min(w - 28, 310), bx = (w - bw) / 2, by = 14;
+      c.font = "11px sans-serif";
+      const sLines = tw.sub ? wrapCanvasLines(tw.sub, bw - 18, 2) : [];
+      const bh = 24 + sLines.length * 14;
       c.fillStyle = "rgba(10,16,32,0.88)";
-      c.fillRect(bx, by, bw, 40);
+      c.fillRect(bx, by, bw, bh);
       c.strokeStyle = tw.color; c.lineWidth = 1.6;
-      c.strokeRect(bx, by, bw, 40);
+      c.strokeRect(bx, by, bw, bh);
       c.textAlign = "center";
       c.font = "bold 12px sans-serif"; c.fillStyle = tw.color;
-      c.fillText(tw.title, w / 2, by + 17);
-      if (tw.sub) { c.font = "11px sans-serif"; c.fillStyle = "#dce8ff"; c.fillText(tw.sub, w / 2, by + 32); }
+      c.fillText(tw.title, w / 2, by + 16);
+      c.font = "11px sans-serif"; c.fillStyle = "#dce8ff";
+      sLines.forEach((ln, idx) => c.fillText(ln, w / 2, by + 31 + idx * 14));
       c.restore();
     }
     if (run2.bannerT > 0 && mode === "play") {
       const a = clamp(run2.bannerT / 0.5, 0, 1) * clamp((2.4 - run2.bannerT) / 0.25, 0, 1);
       c.globalAlpha = a;
       const by = h * 0.36;
-      c.fillStyle = "rgba(5,8,26,0.7)";
-      c.fillRect(0, by - 30, w, 62);
+      const maxBW = w - 28;
+      c.font = "bold " + (run2.banner.length > 24 ? 15 : 19) + "px sans-serif";
+      const tLines = wrapCanvasLines(run2.banner, maxBW, 2);
+      c.font = "12.5px sans-serif";
+      const sLines = wrapCanvasLines(run2.bannerSub, maxBW, 3);
+      const bh = 20 + tLines.length * 21 + (sLines.length ? 4 + sLines.length * 16 : 0);
+      const bTop = by - bh / 2;
+      c.fillStyle = "rgba(5,8,26,0.78)";
+      c.fillRect(0, bTop, w, bh);
       c.fillStyle = "#4de3ff";
-      c.fillRect(0, by - 30, w, 2);
-      c.fillRect(0, by + 30, w, 2);
+      c.fillRect(0, bTop, w, 2);
+      c.fillRect(0, bTop + bh - 2, w, 2);
       c.textAlign = "center";
       c.fillStyle = "#ffffff";
-      c.font = "bold " + (run2.banner.length > 26 ? 15 : 20) + "px sans-serif";
-      c.fillText(run2.banner, w / 2, by - 2);
-      c.fillStyle = "#bcd0f5";
-      c.font = "13px sans-serif";
-      c.fillText(run2.bannerSub, w / 2, by + 19);
+      c.font = "bold " + (run2.banner.length > 24 ? 15 : 19) + "px sans-serif";
+      let cy = bTop + 22;
+      tLines.forEach((ln) => { c.fillText(ln, w / 2, cy); cy += 21; });
+      if (sLines.length) {
+        c.fillStyle = "#bcd0f5";
+        c.font = "12.5px sans-serif";
+        cy += 2;
+        sLines.forEach((ln) => { c.fillText(ln, w / 2, cy); cy += 16; });
+      }
       c.globalAlpha = 1;
     }
     if (run2.debris && run2.debris.length) {
@@ -8456,7 +8586,7 @@ function drawAlly(c, a, tt) {
     run2.drag.lx = p.x;
     run2.drag.ly = p.y;
     run2.px = clamp(run2.px, 16, run2.w - 16);
-    run2.py = clamp(run2.py, 60, run2.h - 42);
+    run2.py = clamp(run2.py, 24, run2.h - 42);
   };
   const onUp = (e) => {
     const run2 = run;
@@ -8825,7 +8955,44 @@ function drawAlly(c, a, tt) {
     lastMode = mode;
     ui.replaceChildren();
     const inPlay = mode === "play" || mode === "pause";
+    const hudWasHidden = playHud ? playHud.hidden : true;
+    if (playHud) playHud.hidden = !inPlay;
     hudBtns.hidden = !inPlay;
+    if (hudWasHidden !== !inPlay) {
+      lastHudSig = "";
+      requestAnimationFrame(() => measure(false));
+    }
+    const makeTrackPill = () => {
+      const sp = h("span", "track-pill" + (save && save.musicMuted ? " muted" : ""), currentTrackLabel());
+      sp.setAttribute("data-track-pill", "1");
+      return sp;
+    };
+    const shortLine = (txt) => {
+      if (!txt) return "";
+      let s = String(txt)
+        .replace(/^SWAP PRIMARY \(keeps Lv \d+\):\s*/i, "Swap: ")
+        .replace(/^AUX FULL: tap to choose a slot to replace\.\s*/i, "Replace Aux · ")
+        .replace(/^Rare aux weapon\.\s*/i, "")
+        .replace(/\. Fits your Core Module slot$/i, "")
+        .replace(/\. CORE: replaces .+$/i, " (replaces Core)");
+      const parts = s.split(/\s*[·—]\s*/);
+      if (parts.length > 2) s = parts.slice(0, 2).join(" · ");
+      if (s.length > 62) s = s.slice(0, 59).trimEnd() + "…";
+      return s;
+    };
+    const makeInfoBtn = (key) => {
+      const ib = h("button", "info-btn", "i");
+      ib.type = "button";
+      ib.setAttribute("aria-label", "Details");
+      ib.setAttribute("aria-expanded", expandedInfoKey === key ? "true" : "false");
+      ib.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        expandedInfoKey = expandedInfoKey === key ? null : key;
+        renderUI();
+      });
+      return ib;
+    };
     if (inPlay) {
       hudBtns.replaceChildren();
       const mub = button(musicLabel(), "small musicbtn" + (save.musicMuted ? " muted" : ""), toggleMusic); mub.setAttribute("aria-label", "Toggle music");
@@ -8850,6 +9017,7 @@ function drawAlly(c, a, tt) {
       const hub = h("a", "hub", "← Hub"); hub.href = "/";
       top.appendChild(hub);
       const topR = h("div", "row tiny-gap");
+      topR.appendChild(makeTrackPill());
       const smub = button(musicLabel(), "small light musicbtn" + (save.musicMuted ? " muted" : ""), toggleMusic); smub.setAttribute("aria-label", "Toggle music");
       topR.appendChild(smub);
       topR.appendChild(h("span", "verbadge", VERSION));
@@ -8876,7 +9044,10 @@ function drawAlly(c, a, tt) {
     }
     if (mode === "pause") {
       const { o, inner } = overlay("panel center");
-      inner.appendChild(h("div", "h1", "Paused"));
+      const phd = h("div", "row base");
+      phd.appendChild(h("div", "h1", "Paused"));
+      phd.appendChild(makeTrackPill());
+      inner.appendChild(phd);
       if (run) inner.appendChild(h("p", "sub", "Wave " + run.wave + (run.threatLv > 0 ? " · Threat " + run.threatLv : "") + " · ◆ " + run.scrap + " · ⚷ " + run.dataKeys + (threatUnlocked(save) || run.starCores > 0 ? " · ✦ " + (run.starCores || 0) : "") + " · Score " + Math.floor(run.score)));
       if (run) {
         inner.appendChild(slotStrip(run, true));
@@ -8911,6 +9082,7 @@ function drawAlly(c, a, tt) {
       const hd = h("div", "row base");
       hd.appendChild(h("div", "h1", "Wave " + run.wave + " cleared"));
       const cur = h("div", "currow");
+      cur.appendChild(makeTrackPill());
       cur.appendChild(h("span", "scrapbig", "\u25C6 " + run.scrap));
       cur.appendChild(h("span", "keybig", "\u26B7 " + run.dataKeys));
       if (coresDiscovered(save, run)) cur.appendChild(h("span", "corebig", "✦ " + (run.starCores || 0)));
@@ -8930,9 +9102,10 @@ function drawAlly(c, a, tt) {
         rl.appendChild(button("Keep my current aux weapons", "", () => { pendingAux = null; renderUI(); }));
         inner.appendChild(rl);
       } else {
-        inner.appendChild(h("p", "sub", "Tap any equipped slot above to inspect & compare. Pick one upgrade below."));
+        inner.appendChild(h("p", "sub", "Pick one upgrade · tap i for full stats."));
         const list = h("div", "stack");
-        draft.forEach((c) => {
+        draft.forEach((c, idx) => {
+          const infoKey = "draft:" + idx + ":" + c.kind + ":" + c.id;
           const b = h("button", "card pick kind-" + c.kind + " tier-" + c.tier.toLowerCase());
           b.type = "button";
           const top = h("div", "row"); top.appendChild(h("span", "picktitle", c.title));
@@ -8945,11 +9118,23 @@ function drawAlly(c, a, tt) {
             const tag = c.kind === "aux" ? "AUX" : c.kind === "core" ? "CORE" : c.kind === "sig" ? "SIGNATURE" : c.kind === "tactical" ? "TACTICAL" : "PASSIVE";
             badgeTxt = tag + " \u00B7 " + c.tier;
           }
-          top.appendChild(h("span", "tier kind-badge-" + c.kind, badgeTxt));
-          b.appendChild(top); b.appendChild(h("div", "desc", c.desc));
-          if (c.kind === "aux") {
-            const cp = comboPreviewFor(run, c.id);
-            if (cp) b.appendChild(h("div", "comboprev mt4", "⚡ COMBO: " + cp.name + " — " + cp.short));
+          const topR = h("div", "pick-top-r");
+          topR.appendChild(h("span", "tier kind-badge-" + c.kind, badgeTxt));
+          topR.appendChild(makeInfoBtn(infoKey));
+          top.appendChild(topR);
+          b.appendChild(top);
+          b.appendChild(h("div", "desc", shortLine(c.desc)));
+          const cp = c.kind === "aux" ? comboPreviewFor(run, c.id) : null;
+          if (cp) b.appendChild(h("div", "comboprev mt4", "⚡ " + cp.name));
+          if (expandedInfoKey === infoKey) {
+            const dr = h("div", "info-drawer");
+            dr.appendChild(h("div", "", c.desc));
+            if (cp) dr.appendChild(h("div", "mt4", "⚡ Combo (" + cp.name + "): " + cp.short));
+            if (c.kind === "primary" && PRIMARIES[c.id]) {
+              dr.appendChild(h("div", "mt4", "Role: " + PRIMARIES[c.id].desc));
+              if (run.sig === "ricochet") dr.appendChild(h("div", "mt4", "Ricochet: bounces on hit across all primaries."));
+            }
+            b.appendChild(dr);
           }
           b.addEventListener("click", () => applyCard(c));
           list.appendChild(b);
@@ -8976,7 +9161,10 @@ function drawAlly(c, a, tt) {
     }
     if (mode === "over") {
       const { o, inner } = overlay("panel center over-screen");
-      inner.appendChild(h("div", "h1", "Ship lost · Mission Debrief"));
+      const ohd = h("div", "row base");
+      ohd.appendChild(h("div", "h1", "Mission Debrief"));
+      ohd.appendChild(makeTrackPill());
+      inner.appendChild(ohd);
       inner.appendChild(h("p", "sub diffdone", "Difficulty: " + DIFFS[result.diff || "standard"].name + (result.threatLv > 0 ? " · Threat " + result.threatLv + " (+" + (result.threatLv * 20) + "% ◆)" : "") + " · Wave " + result.wave + (result.best ? " · ★ NEW BEST" : "")));
 
       if (result.unlockedShips && result.unlockedShips.length > 0) {
@@ -9074,6 +9262,7 @@ function drawAlly(c, a, tt) {
       ht.appendChild(h("p", "sub", VERSION + " playtest · vertical roguelite shooter"));
       head.appendChild(ht);
       const hBtns = h("div", "row tiny-gap");
+      hBtns.appendChild(makeTrackPill());
       const mub = button(musicLabel(), "small light musicbtn" + (save.musicMuted ? " muted" : ""), toggleMusic); mub.setAttribute("aria-label", "Toggle music");
       hBtns.appendChild(mub);
       const mb = button(muteLabel(), "small light", toggleMute); mb.setAttribute("aria-label", "Toggle sound effects");
@@ -9194,14 +9383,23 @@ function drawAlly(c, a, tt) {
         b.addEventListener("click", () => pickShip(id));
         b.appendChild(shipIcon(id));
         const info = h("div", "shipinfo");
+        const sKey = "ship:" + id;
         const t = h("div", "row");
         t.appendChild(h("span", "shipname", (unlocked ? "" : "🔒 ") + s.name));
-        t.appendChild(h("span", "role", unlocked ? (sel ? "Selected" : s.role) : "Locked"));
+        const tr = h("div", "pick-top-r");
+        tr.appendChild(h("span", "role", unlocked ? (sel ? "Selected" : s.role) : "Locked"));
+        if (unlocked) tr.appendChild(makeInfoBtn(sKey));
+        t.appendChild(tr);
         info.appendChild(t);
         if (unlocked) {
-          info.appendChild(h("div", "desc", s.blurb));
-          if (s.sig && SIGNATURES[s.sig]) info.appendChild(h("div", "sigtag mt4", "★ Signature: " + SIGNATURES[s.sig].name));
-          info.appendChild(h("div", "tiny mt4", "Hull " + s.hull + " · Shield " + s.shield + " · Speed " + Math.round(s.speed * 100) + "%"));
+          info.appendChild(h("div", "tiny mt4", "Hull " + s.hull + " · Shield " + s.shield + " · ★ " + (s.sig && SIGNATURES[s.sig] ? SIGNATURES[s.sig].name : "Signature")));
+          if (expandedInfoKey === sKey) {
+            const dr = h("div", "info-drawer");
+            dr.appendChild(h("div", "", s.blurb));
+            if (s.sig && SIGNATURES[s.sig]) dr.appendChild(h("div", "mt4", "★ " + SIGNATURES[s.sig].name + ": " + SIGNATURES[s.sig].desc[1]));
+            dr.appendChild(h("div", "mt4", "Speed " + Math.round(s.speed * 100) + "% · Slots: 1 Primary, 1 Sig, 2 Aux, 1 Core"));
+            info.appendChild(dr);
+          }
         } else {
           const u = SHIP_UNLOCKS[id];
           const pr = u.prog(save);
@@ -9318,14 +9516,17 @@ function drawAlly(c, a, tt) {
       const slotsInfo = h("div", "tiny slotsline", "Slots: 1 Primary \u00B7 1 Signature \u00B7 2 Aux \u00B7 1 Core. Starts with " + (sid === "bastion" ? "Tri-Spread" : sid === "phantom" ? "Piercing Rail" : "Twin Pulse") + " + " + sigName + " Lv 1.");
       acts.appendChild(slotsInfo);
       inner.appendChild(acts);
-      inner.appendChild(h("p", "sub mt", "Drag anywhere to fly; guns fire automatically. Defeat bosses, mid-wave minibosses, and your rival Vex for Data Keys to unlock branching Tech Tree weapon mods."));
+      inner.appendChild(h("p", "tiny mt", "Drag to fly · auto-fire · defeat Bosses & Vex for Keys."));
       ui.appendChild(o);
     }
     if (mode === "ach") {
       const { o, inner } = overlay("stats-screen");
       const head = h("div", "row top");
       head.appendChild(h("div", "h1", "Achievements"));
-      head.appendChild(button("Back", "small", () => setMode("hangar")));
+      const ar = h("div", "row tiny-gap");
+      ar.appendChild(makeTrackPill());
+      ar.appendChild(button("Back", "small", () => setMode("hangar")));
+      head.appendChild(ar);
       inner.appendChild(head);
       const doneCnt = ACHIEVEMENTS.filter((a) => save.achievements && save.achievements[a.id]).length;
       inner.appendChild(h("p", "sub", doneCnt + " / " + ACHIEVEMENTS.length + " unlocked · Contracts done: " + totalContractsDone(save) + " · Rewards pay out automatically."));
@@ -9384,6 +9585,7 @@ function drawAlly(c, a, tt) {
       const head = h("div", "row top");
       head.appendChild(button("← Back", "small light", back));
       head.appendChild(h("div", "h1", "Career Stats"));
+      head.appendChild(makeTrackPill());
       inner.appendChild(head);
       const L = { ...freshStats(), ...(save.stats || {}) };
       L.highestWave = Math.max(L.highestWave, save.bestWave);
@@ -9437,7 +9639,8 @@ function drawAlly(c, a, tt) {
       topBar.appendChild(titleRow);
 
       const legend = h("div", "tree-legend");
-      legend.appendChild(h("span", "leg-item", "Pinch/Wheel zoom · Drag to pan · Green = affordable"));
+      legend.appendChild(makeTrackPill());
+      legend.appendChild(h("span", "leg-item", "Zoom/Drag · Green = buy"));
       const zCtrls = h("div", "tree-zoom-ctrls");
       const zOut = button("−", "mini zbtn", () => applyZoom(treeZoom - 0.2));
       const zLbl = button(Math.round(treeZoom * 100) + "%", "mini zbtn zpct", () => applyZoom(1));
@@ -9647,6 +9850,7 @@ function drawAlly(c, a, tt) {
       vp.scrollLeft = Math.max(0, targetC.cx * treeZoom - vp.clientWidth / 2);
       vp.scrollTop = Math.max(0, targetC.cy * treeZoom - vp.clientHeight / 2);
     }
+    updateTrackPills(true);
     if (prevScroll > 0 && ui.firstElementChild) ui.firstElementChild.scrollTop = prevScroll;
   }
 

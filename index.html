@@ -13,14 +13,25 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=0.28">
-<script src="./game.js?v=0.28" defer></script>
+<link rel="stylesheet" href="./style.css?v=0.29">
+<script src="./game.js?v=0.29" defer></script>
 <script src="./pwa.js" defer></script>
 </head>
 <body>
 <div id="stage">
-<canvas id="game"></canvas>
-<div id="hudbtns" hidden></div>
+<div id="playhud" hidden>
+  <div class="hud-left">
+    <div class="hud-row1"><span id="hud-wave">W1</span><span id="hud-tag"></span><span class="hud-sep">·</span><span id="hud-score">0</span></div>
+    <div class="hud-row2"><span id="hud-scrap" class="hud-c scrap">◆ 0</span><span id="hud-keys" class="hud-c keys">⚷ 0</span><span id="hud-cores" class="hud-c cores" hidden>✦ 0</span></div>
+  </div>
+  <div class="hud-right">
+    <span id="hud-track" class="track-pill" hidden></span>
+    <div id="hudbtns"></div>
+  </div>
+</div>
+<div id="playfield">
+  <canvas id="game"></canvas>
+</div>
 <div id="ui"></div>
 </div>
 </body>
