@@ -17,7 +17,7 @@ const hudCoresEl = document.getElementById('hud-cores');
 const hudTrackEl = document.getElementById('hud-track');
 let stars = [];
 let run = null;
-const VERSION = 'v0.29.2';
+const VERSION = 'v0.29.3';
 let hudBtnsBottom = 0;
 let expandedInfoKey = null;
 let lastHudSig = "";
@@ -334,11 +334,11 @@ const SIGNATURES = {
     short: "Wingman Drones",
     desc: [
       "",
-      "1 autonomous Wingman Drone firing homing plasma",
-      "2 Wingman Drones · +20% drone fire rate",
-      "3 Wingman Drones · rapid-lock targeting",
-      "4 Wingman Drones · +30% drone damage",
-      "5 Wingman Drones · heavy salvo (+55% DMG)"
+      "1 autonomous Wingman Drone · direct fire at the nearest target",
+      "2 Wingman Drones · +20% fire rate · 2nd drone leads moving targets",
+      "3 Wingman Drones · rapid-lock · 3rd drone hunts the highest-HP foe with lead shots",
+      "4 Wingman Drones · +30% damage · 4th drone sweeps the lowest threat with lead shots",
+      "5 Wingman Drones · heavy salvo (+55% DMG) · extra sweeper for split-target coverage"
     ]
   },
   phase: {
@@ -3485,9 +3485,27 @@ function drawAlly(c, a, tt) {
       sfx("boom", big ? 700 : 1100, 80, big ? 0.45 : 0.22, big ? 0.18 : 0.08);
     }
   };
+  const isMinibossKind = (e) => !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier" || e.kind === "msolar" || e.kind === "mprism");
+  // v0.29.3: minibosses, Vex, and bosses stay invulnerable until fully onscreen, then latch entered.
+  const isEntryInvuln = (e) => {
+    if (!e || e.entered) return false;
+    if (e.kind === "boss") {
+      if (e.state === "in") return true;
+      e.entered = true;
+      return false;
+    }
+    if (!isMinibossKind(e) && e.kind !== "vex") return false;
+    const thresh = (e.r || 28) + 14;
+    if (e.y >= thresh) {
+      e.entered = true;
+      return false;
+    }
+    return true;
+  };
   const isTargetable = (e) => {
     if (!e || e.hp <= 0 || e.wreck) return false;
     if (e.warpIn > 0) return false;
+    if (isEntryInvuln(e)) return false;
     if (e.hardpoint && !e.active) return false;
     return true;
   };
@@ -3831,19 +3849,19 @@ function drawAlly(c, a, tt) {
         base.hp = 40 * hpS; base.vy = 56; base.r = 14; base.score = 160; base.scrap = 4; base.dmg = 18; base.aim = 0; base.aimAng = Math.PI / 2; base.fire = rnd(1.4, 2.1);
         break;
       case "mfrigate":
-        base.hp = 340 * hpS; base.vy = 45; base.r = 28; base.score = 600; base.scrap = 14; base.elite = true; base.dmg = 26; base.fire = 1.3; base.fire2 = 2.8; base.armor = 0.1; base.warpIn = 0.9; base.label = "SIEGE FRIGATE";
+        base.hp = 340 * 1.40 * hpS; base.vy = 45; base.r = 28; base.score = 600; base.scrap = 14; base.elite = true; base.dmg = 26; base.fire = 1.3; base.fire2 = 2.8; base.armor = 0.1; base.warpIn = 0.9; base.label = "SIEGE FRIGATE";
         break;
       case "mcruiser":
-        base.hp = 300 * hpS; base.vy = 42; base.r = 28; base.score = 650; base.scrap = 14; base.elite = true; base.dmg = 24; base.fire = 1.4; base.shielded = true; base.maxShieldHp = Math.round(base.hp * 0.5); base.shieldHp = base.maxShieldHp; base.sRegen = 0; base.warpIn = 0.9; base.label = "AEGIS CRUISER";
+        base.hp = 300 * 1.40 * hpS; base.vy = 42; base.r = 28; base.score = 650; base.scrap = 14; base.elite = true; base.dmg = 24; base.fire = 1.4; base.shielded = true; base.maxShieldHp = Math.round(base.hp * 0.5); base.shieldHp = base.maxShieldHp; base.sRegen = 0; base.warpIn = 0.9; base.label = "AEGIS CRUISER";
         break;
       case "mcarrier":
-        base.hp = 320 * hpS; base.vy = 40; base.r = 28; base.score = 650; base.scrap = 14; base.elite = true; base.dmg = 24; base.fire = 1.5; base.fire2 = 3.6; base.warpIn = 0.9; base.label = "CARRIER CORVETTE";
+        base.hp = 320 * 1.40 * hpS; base.vy = 40; base.r = 28; base.score = 650; base.scrap = 14; base.elite = true; base.dmg = 24; base.fire = 1.5; base.fire2 = 3.6; base.warpIn = 0.9; base.label = "CARRIER CORVETTE";
         break;
       case "msolar":
-        base.hp = 260 * hpS; base.vy = 44; base.r = 28; base.score = 680; base.scrap = 16; base.elite = true; base.dmg = 24; base.fire = 1.55; base.armor = 0.08; base.warpIn = 0.85; base.label = "SOLAR LANCE CRUISER";
+        base.hp = 260 * 1.40 * hpS; base.vy = 44; base.r = 28; base.score = 680; base.scrap = 16; base.elite = true; base.dmg = 24; base.fire = 1.55; base.armor = 0.08; base.warpIn = 0.85; base.label = "SOLAR LANCE CRUISER";
         break;
       case "mprism":
-        base.hp = 250 * hpS; base.vy = 44; base.r = 28; base.score = 680; base.scrap = 16; base.elite = true; base.dmg = 24; base.fire = 1.6; base.shielded = true; base.maxShieldHp = Math.round(base.hp * 0.35); base.shieldHp = base.maxShieldHp; base.sRegen = 0; base.warpIn = 0.85; base.label = "PRISM RELAY CARRIER";
+        base.hp = 250 * 1.40 * hpS; base.vy = 44; base.r = 28; base.score = 680; base.scrap = 16; base.elite = true; base.dmg = 24; base.fire = 1.6; base.shielded = true; base.maxShieldHp = Math.round(base.hp * 0.35); base.shieldHp = base.maxShieldHp; base.sRegen = 0; base.warpIn = 0.85; base.label = "PRISM RELAY CARRIER";
         break;
       case "vex": {
         // v0.6+: Vex scales mainly with THIS run (wave + current build power);
@@ -4082,7 +4100,7 @@ function drawAlly(c, a, tt) {
       const e = mkEnemy(run2, "mfrigate", rnd(50, run2.w - 50), -42, 0);
       e.sectorHeavy = true;
       e.warpIn = 0;
-      e.hp = Math.round(e.hp * 0.52);
+      e.hp = Math.round(e.hp * 0.52 / 1.40); // sector heavy frigate is not a miniboss
       e.maxHp = e.hp;
       e.score = 280;
       e.scrap = 6;
@@ -5033,74 +5051,95 @@ function drawAlly(c, a, tt) {
       const gy = 154 + Math.sin(b.orbT * 2) * 44;
       b.x += (gx - b.x) * Math.min(1, dt * 2.8);
       b.y += (gy - b.y) * Math.min(1, dt * 2.8);
-      b.fire5 = (b.fire5 === undefined ? 1.95 : b.fire5) - dt / diffOf().fire;
-      if (b.fire5 <= 0) {
-        b.fire5 = (phase === 3 ? 2.05 : 2.35) * fast;
-        const aa = aim(run2, b.x, b.y);
-        for (const sd of [-1, 1]) {
-          for (let k = -1; k <= 1; k++) eShoot(run2, b.x + sd * 42, b.y + 14, aa + sd * 0.12 + k * 0.19, spd * 0.82, 11);
+      if (phase === 1) {
+        b.fire5 = (b.fire5 === undefined ? 1.95 : b.fire5) - dt / diffOf().fire;
+        if (b.fire5 <= 0) {
+          b.fire5 = 2.35 * fast;
+          const aa = aim(run2, b.x, b.y);
+          for (const sd of [-1, 1]) {
+            for (let k = -1; k <= 1; k++) eShoot(run2, b.x + sd * 42, b.y + 14, aa + sd * 0.12 + k * 0.19, spd * 0.82, 11);
+          }
         }
-      }
-      if (useP1) {
         b.fire -= dt / diffOf().fire;
         if (b.fire <= 0) {
-          b.fire = (phase === 3 ? 1.68 : 1.52) * fast;
+          b.fire = 1.52 * fast;
           const arcStart = b.spin;
-          const cnt = phase === 3 ? 8 : 7;
-          for (let k = 0; k < cnt; k++) eShoot(run2, b.x, b.y, arcStart + k * 0.36, spd * 0.76, 11);
+          for (let k = 0; k < 7; k++) eShoot(run2, b.x, b.y, arcStart + k * 0.36, spd * 0.76, 11);
         }
         b.fire4 = (b.fire4 || 1.6) - dt;
-        const maxWells = phase === 3 ? 2 : phase === 2 ? 2 : 1;
-        if (b.fire4 <= 0 && run2.wells.length < maxWells) {
-          b.fire4 = (phase === 3 ? 4.5 : 4.8) * mkCad;
-          const wx = run2.wells.length === 0 ? rnd(80, run2.w - 80) : (run2.wells[0].x < run2.w / 2 ? rnd(run2.w * 0.58, run2.w - 75) : rnd(75, run2.w * 0.42));
+        if (b.fire4 <= 0 && run2.wells.length < 1) {
+          b.fire4 = 4.8 * mkCad;
+          const wx = rnd(80, run2.w - 80);
           const wy = rnd(run2.h * 0.38, run2.h * 0.64);
-          const rad = phase === 3 ? 168 : 162;
-          const wellStr = (phase === 3 ? 104 : 112) * Math.min(1.22, mkb);
-          run2.wells.push({ x: wx, y: wy, r: rad, rad, str: wellStr, t: 0, life: 5.2, maxLife: 5.2, collapseWarn: 1.3, burstCnt: phase === 3 ? 10 : 8, spinDir: Math.random() < 0.5 ? 1 : -1 });
+          run2.wells.push({ x: wx, y: wy, r: 162, rad: 162, str: 112 * Math.min(1.22, mkb), t: 0, life: 5.2, maxLife: 5.2, collapseWarn: 1.3, burstCnt: 8, spinDir: Math.random() < 0.5 ? 1 : -1 });
           sfx("sine", 240, 110, 0.5, 0.08);
         }
-      }
-      if (useP2) {
+      } else {
+        // v0.29.3: Phase 2/3 alternate readable beats instead of overlapping independent timers.
+        // 0 pause, 1 curved ribbon volley, 2 pause, 3 well/sparse bolts, 4 pause, 5 wide-gap gate, 6 pause.
+        if (b.levBeat === undefined) { b.levBeat = 0; b.levBeatT = 0.45; b.levShots = 0; b.gateQueue = 0; }
+        b.levBeatT -= dt;
+        const curveDir = (b.levCurveDir = b.levCurveDir || 1);
+        const ribbon = phase === 3 ? 0.62 : 0.52;
+        const boltSpd = spd * 0.76 * 0.87;
+        const gateSpd = spd * 0.78 * 0.87;
+        const fireRibbon = () => {
+          b.levCurveDir = -(b.levCurveDir || 1);
+          const dir = b.levCurveDir;
+          const arcStart = (b.spin || 0) + (b.levShots || 0) * 0.18;
+          const cnt = phase === 3 ? 9 : 8;
+          for (let k = 0; k < cnt; k++) {
+            eShoot(run2, b.x, b.y + 8, arcStart + k * 0.34, boltSpd, 11, { ribbonCurve: dir * ribbon });
+          }
+          b.levShots = (b.levShots || 0) + 1;
+        };
         const spawnGate = (prevGap) => {
           const slots = 10;
-          let gap = Math.floor(rnd(1, slots - 3));
+          let gap = Math.floor(rnd(1, slots - 4));
           if (typeof prevGap === "number" && Math.abs(gap - prevGap) < 3) {
-            gap = prevGap < slots / 2 ? Math.min(slots - 4, prevGap + 4) : Math.max(1, prevGap - 4);
+            gap = prevGap < slots / 2 ? Math.min(slots - 5, prevGap + 4) : Math.max(1, prevGap - 4);
           }
           b.lastGap = gap;
-          const oscAmp = phase === 3 ? 26 : 22;
-          const oscFreq = rnd(2.1, 2.8);
-          const oscPh = rnd(0, TAU);
+          const oscAmp = phase === 3 ? 22 : 18;
+          const oscFreq = 2.2;
+          const oscPh = 0;
           for (let k = 0; k < slots; k++) {
-            if (k >= gap && k <= gap + 2) continue;
+            if (k >= gap && k <= gap + 3) continue; // 4-slot guaranteed gap
             const sx = 20 + k * ((run2.w - 40) / (slots - 1));
-            eShoot(run2, sx, b.y + 28, Math.PI / 2, spd * 0.78, 12, { baseX: sx, oscAmp, oscFreq, oscPh, t: 0 });
+            eShoot(run2, sx, b.y + 28, Math.PI / 2, gateSpd, 12, { baseX: sx, oscAmp, oscFreq, oscPh, t: 0 });
           }
         };
-        if ((b.gateQueue || 0) > 0) {
-          b.gateT -= dt;
-          if (b.gateT <= 0) {
-            b.gateQueue--;
-            b.gateT = phase === 3 ? 0.82 : 0.85;
-            spawnGate(b.lastGap);
+        if (b.levBeatT <= 0) {
+          const beat = b.levBeat;
+          if (beat === 0 || beat === 2 || beat === 4 || beat === 6) {
+            b.levBeat = (beat + 1) % 7;
+            b.levBeatT = b.levBeat === 0 ? 0.55 : 1.45;
+            if (b.levBeat === 1) { fireRibbon(); b.levVolleyT = 0.78; }
+            if (b.levBeat === 3) {
+              if (phase === 3 && run2.wells.length < 1) {
+                const wx = rnd(80, run2.w - 80);
+                const wy = rnd(run2.h * 0.40, run2.h * 0.62);
+                run2.wells.push({ x: wx, y: wy, r: 156, rad: 156, str: 96 * Math.min(1.18, mkb), t: 0, life: 2.3, maxLife: 2.3, collapseWarn: 0.9, burstCnt: 8, spinDir: b.levCurveDir || 1 });
+                sfx("sine", 240, 110, 0.5, 0.08);
+              }
+              const aa = aim(run2, b.x, b.y);
+              for (const sd of [-1, 1]) eShoot(run2, b.x + sd * 42, b.y + 14, aa + sd * 0.28, boltSpd * 0.92, 11, { ribbonCurve: (b.levCurveDir || 1) * ribbon * 0.7 });
+              if (run2.mines.length < 3) {
+                const safeX = run2.wells.length ? (run2.wells[0].x < run2.w / 2 ? run2.w * 0.72 : run2.w * 0.28) : run2.w * 0.5;
+                let mx = clamp(safeX + rnd(-30, 30), 48, run2.w - 48);
+                run2.mines.push({ x: mx, y: rnd(run2.h * 0.46, run2.h * 0.64), r: 10, hp: 14, life: 4.6, arm: 0.75, shrapnel: true, amber: true });
+              }
+            }
+            if (b.levBeat === 5) spawnGate(b.lastGap);
+          } else {
+            b.levBeat = (beat + 1) % 7;
+            b.levBeatT = 0.55;
           }
-        }
-        b.fire2 -= dt / diffOf().fire;
-        if (b.fire2 <= 0) {
-          b.fire2 = (phase === 3 ? 3.05 : 3.15) * fast;
-          spawnGate(b.lastGap);
-          b.gateQueue = 1;
-          b.gateT = phase === 3 ? 0.82 : 0.85;
-        }
-        b.fire3 -= dt / diffOf().fire;
-        if (b.fire3 <= 0 && run2.mines.length < 14) {
-          b.fire3 = 4.6 * mkCad;
-          const safeX = 22 + ((b.lastGap || 4) + 1) * ((run2.w - 44) / 9);
-          for (let k = 0; k < 2; k++) {
-            let mx = rnd(48, run2.w - 48);
-            if (Math.abs(mx - safeX) < 56) mx = clamp(mx + (mx < run2.w / 2 ? 75 : -75), 48, run2.w - 48);
-            run2.mines.push({ x: mx, y: rnd(run2.h * 0.44, run2.h * 0.68), r: 10, hp: 14, life: 5.2, arm: 0.75, shrapnel: true, amber: true });
+        } else if (b.levBeat === 1) {
+          b.levVolleyT = (b.levVolleyT || 0) - dt;
+          if (b.levVolleyT <= 0 && (b.levShots || 0) % 2 === 1) {
+            fireRibbon();
+            b.levVolleyT = 9;
           }
         }
       }
@@ -5625,14 +5664,70 @@ function drawAlly(c, a, tt) {
       const ang = run2.droneAng + (TAU * i) / Math.max(1, run2.drones.length);
       const dx = run2.px + Math.cos(ang) * 46;
       const dy = run2.py + Math.sin(ang) * 46;
-      const best = pickHomingTarget(run2, dx, dy, 355 * 355, null, 355 * 355);
+      const droneCands = [];
+      let droneHasNonAst = false;
+      for (const e of run2.enemies) {
+        if (!isTargetable(e)) continue;
+        const dd = Math.max(0, Math.hypot(e.x - dx, e.y - dy) - e.r);
+        if (dd > 355) continue;
+        if (e.kind !== "asteroid") droneHasNonAst = true;
+        droneCands.push(e);
+      }
+      const pool = droneHasNonAst ? droneCands.filter((e) => e.kind !== "asteroid") : droneCands;
+      let best = null;
+      if (pool.length) {
+        const nearestOf = (list) => {
+          let b0 = null, bd = 1e9;
+          for (const e of list) {
+            const dd = Math.max(0, Math.hypot(e.x - dx, e.y - dy) - e.r);
+            if (dd < bd) { bd = dd; b0 = e; }
+          }
+          return b0;
+        };
+        const drone0 = nearestOf(pool);
+        if (i === 0) best = drone0;
+        else if (i === 1) {
+          let bf = -1;
+          for (const e of pool) {
+            const spdE = Math.hypot(e.estVx || 0, e.estVy || 0);
+            if (spdE > bf + 8) { bf = spdE; best = e; }
+            else if (Math.abs(spdE - bf) <= 8) {
+              const dd = Math.hypot(e.x - dx, e.y - dy);
+              const bd = best ? Math.hypot(best.x - dx, best.y - dy) : 1e9;
+              if (dd < bd) { best = e; bf = Math.max(bf, spdE); }
+            }
+          }
+          if (!best) best = drone0;
+        } else if (i === 2) {
+          const alt = pool.length >= 2 && drone0 ? pool.filter((e) => e !== drone0) : pool;
+          let bh = -1;
+          for (const e of alt) {
+            const hp = (e.hp || 0) + (e.shieldHp || 0);
+            if (hp > bh) { bh = hp; best = e; }
+          }
+        } else {
+          const alt = pool.length >= 2 && drone0 ? pool.filter((e) => e !== drone0) : pool;
+          let by = -1e9;
+          for (const e of alt) {
+            if (e.y > by) { by = e.y; best = e; }
+          }
+        }
+      }
       if (!best) {
         d.cd = 0.2;
         return;
       }
       const dIv = dl >= 3 ? 0.36 : dl >= 2 ? 0.45 : 0.54;
       d.cd = dIv / auxRateMul;
-      const a = Math.atan2(best.y - dy, best.x - dx);
+      let aimX = best.x, aimY = best.y;
+      if (i >= 1) {
+        const boltSpd = 580;
+        const dist = Math.hypot(best.x - dx, best.y - dy);
+        const leadT = clamp(dist / boltSpd, 0, 0.55);
+        aimX = best.x + (best.estVx || 0) * leadT;
+        aimY = best.y + (best.estVy || 0) * leadT;
+      }
+      const a = Math.atan2(aimY - dy, aimX - dx);
       const isSync = hasDroneSync && i === 0 && ((run2.droneSalvoCount = (run2.droneSalvoCount || 0) + 1) % 4 === 0);
       const r = rollDmg(run2, 6.5 * (1 + (dl >= 4 ? 0.30 : 0) + (dl >= 5 ? 0.25 : 0)) * run2.droneMul * (1 + 0.15 * (run2.tacAuxDmg || 0)) * (isSync ? 1.45 : 1));
       if (isSync) {
@@ -6708,6 +6803,12 @@ function drawAlly(c, a, tt) {
         if (e.kind === "asteroid") { e.y = -e.r - 30 - Math.random() * 40; e.wraps = (e.wraps || 0) + 1; }
         else e.hp = 0;
       }
+      if (dt > 0) {
+        e.estVx = (e.x - (e.prevX === undefined ? e.x : e.prevX)) / dt;
+        e.estVy = (e.y - (e.prevY === undefined ? e.y : e.prevY)) / dt;
+      }
+      e.prevX = e.x;
+      e.prevY = e.y;
       if (isTargetable(e)) {
         const rr = e.r * 0.8 + run2.hitR;
         if (dist2(e.x, e.y, run2.px, run2.py) < rr * rr) {
@@ -6914,6 +7015,12 @@ function drawAlly(c, a, tt) {
         }
       }
       const sdt = dt * spdMul;
+      if (s.ribbonCurve) {
+        const rspd = Math.hypot(s.vx, s.vy) || 1;
+        const rang = Math.atan2(s.vy, s.vx) + s.ribbonCurve * sdt;
+        s.vx = Math.cos(rang) * rspd;
+        s.vy = Math.sin(rang) * rspd;
+      }
       if (s.oscAmp) {
         s.t = (s.t || 0) + sdt;
         s.baseX = (s.baseX === undefined ? s.x : s.baseX) + s.vx * sdt;
@@ -6925,7 +7032,7 @@ function drawAlly(c, a, tt) {
       if (run2.envWells && run2.envWells.length) {
         for (const gw of run2.envWells) repulseShot(gw, s, sdt);
       }
-      if (run2.wells.length > 0 && !s.oscAmp) {
+      if (run2.wells.length > 0 && !s.oscAmp && !s.ribbonCurve) {
         for (let wi = 0; wi < run2.wells.length; wi++) {
           const gw = run2.wells[wi];
           const wdx = gw.x - s.x, wdy = gw.y - s.y;
@@ -7787,6 +7894,20 @@ function drawAlly(c, a, tt) {
         c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.escortOf.x, e.escortOf.y); c.stroke(); c.setLineDash([]);
       }
       drawEnemy(c, e, tt);
+      if (e.hp > 0 && isEntryInvuln(e)) {
+        c.save();
+        c.strokeStyle = "rgba(186, 245, 255, 0.72)";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(e.x, e.y, (e.r || 28) + 8, 0, TAU);
+        c.stroke();
+        c.strokeStyle = "rgba(255, 255, 255, 0.28)";
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.arc(e.x, e.y, (e.r || 28) + 13, 0, TAU);
+        c.stroke();
+        c.restore();
+      }
       if (e.kind === "volatile" && e.hp > 0) {
         const dmgFrac = 1 - clamp(e.hp / Math.max(1, e.maxHp), 0, 1);
         const vp = 0.5 + 0.5 * Math.sin(tt * (7 + dmgFrac * 14));
