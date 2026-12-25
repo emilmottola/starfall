@@ -599,3 +599,102 @@ body.game-page.run-active #stage {
   padding-top: 0;
   margin-top: 0;
 }
+
+
+/* v0.30: Draft Live Stats Strip, Victory Choice, Endless Overdrive & Play History */
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 4px 0 6px;
+}
+.stat-strip.hist-summary {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 8px 0 10px;
+}
+.stat-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(15, 22, 42, 0.85);
+  border: 1px solid rgba(120, 160, 255, 0.22);
+  font-size: 10.5px;
+  line-height: 1.15;
+}
+.hist-summary .stat-pill {
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 6px 8px;
+}
+.stat-pill .sp-l {
+  color: #8fa4c9;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.stat-pill .sp-v {
+  color: #eef4ff;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.stat-pill.c-gold .sp-v { color: #ffd24c; }
+.stat-pill.c-cyan .sp-v { color: #67e8f9; }
+.stat-pill.c-rose .sp-v { color: #fda4af; }
+.stat-pill.c-mint .sp-v { color: #6ee7b7; }
+.stat-pill.c-violet .sp-v { color: #d8b4fe; }
+
+.gold-title { color: #ffd24c !important; }
+.victory-card, .od-debrief {
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  background: rgba(38, 28, 10, 0.78) !important;
+}
+.btn.victory-btn {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  color: #160f02;
+  font-weight: 800;
+  border-color: #fde68a;
+}
+.btn.overdrive-btn {
+  background: linear-gradient(135deg, #7c3aed, #db2777);
+  color: #ffffff;
+  font-weight: 800;
+  border-color: #f0abfc;
+}
+
+.hist-empty { color: #9fb3d9; font-size: 12.5px; text-align: center; padding: 18px 12px; }
+.hist-card { padding: 9px 11px; border-left: 4px solid #475569; }
+.hist-card.outcome-victory { border-left-color: #fbbf24; background: rgba(38, 29, 11, 0.65); }
+.hist-card.outcome-overdrive { border-left-color: #c084fc; background: rgba(30, 16, 46, 0.72); }
+.hist-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hist-ship { font-weight: 800; font-size: 13px; color: #f1f5f9; }
+.hist-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.hist-badge.b-victory { background: #fbbf24; color: #170f02; }
+.hist-badge.b-overdrive { background: linear-gradient(90deg, #9333ea, #ec4899); color: #fff; }
+.hist-badge.b-defeat { background: rgba(148, 163, 184, 0.22); color: #cbd5e1; }
+.hist-score { font-size: 13px; color: #93c5fd; font-variant-numeric: tabular-nums; }
+.hist-meta { margin-top: 2px; color: #8fa4c9; }
+.hist-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.hpill {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+.hpill.hp-prim { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+.hpill.hp-aux { border-color: rgba(56, 189, 248, 0.42); color: #bae6fd; }
+.hpill.hp-core { border-color: rgba(251, 113, 133, 0.45); color: #fecdd3; }
+.hist-drawer { margin-top: 7px; }

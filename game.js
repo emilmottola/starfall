@@ -17,7 +17,7 @@ const hudCoresEl = document.getElementById('hud-cores');
 const hudTrackEl = document.getElementById('hud-track');
 let stars = [];
 let run = null;
-const VERSION = 'v0.29.5';
+const VERSION = 'v0.30';
 let hudBtnsBottom = 0;
 let expandedInfoKey = null;
 let lastHudSig = "";
@@ -642,10 +642,12 @@ const MINIBOSSES = {
   mfrigate: { name: "Siege Frigate", sub: "Twin cannon broadsides", color: "#ff9b42" },
   mcruiser: { name: "Aegis Cruiser", sub: "Regenerating shield arc", color: "#6ecbff" },
   mcarrier: { name: "Carrier Corvette", sub: "Swarm drone hangar", color: "#a4ff6e" },
+  mdredger: { name: "Rift Dredger", sub: "Drifting hazard zone projector", color: "#f59e0b" },
   msolar: { name: "Solar Lance Cruiser", sub: "Full-lane plasma emitter", color: "#ff9b38" },
   mprism: { name: "Prism Relay Carrier", sub: "Point-to-point laser emitter", color: "#ff4d9e" }
 };
-const MINIBOSS_IDS = ["mfrigate", "mcruiser", "mcarrier"];
+const MINIBOSS_IDS = ["mfrigate", "mcruiser", "mcarrier", "mdredger"];
+const TEAMUP_MINI_IDS = ["mfrigate", "mcruiser", "mcarrier", "mdredger", "msolar", "mprism"];
 const PRIMARIES = {
   twin: {
     name: "Pulse Repeater",
@@ -764,13 +766,13 @@ const BOSSES = {
   dread: { name: "IRONCLAD DREADNOUGHT", sub: "Aegis Core", mul: 3.8, color: "#ff8c42" },
   hive: { name: "HIVE SOVEREIGN", sub: "Swarm Mother", mul: 4.9, color: "#b6ff4d" },
   prism: { name: "PRISM SENTINEL", sub: "Vortex Lancer", mul: 5.8, color: "#7fd4ff" },
-  leviathan: { name: "GRAVITY LEVIATHAN", sub: "Singularity Maw", mul: 6.4, color: "#c27dff" },
-  tempest: { name: "TEMPEST CARRIER", sub: "Valkyrie Prime", mul: 7.0, color: "#ff5c8a" }
+  tempest: { name: "TEMPEST CARRIER", sub: "Valkyrie Prime", mul: 6.4, color: "#ff5c8a" },
+  leviathan: { name: "GRAVITY LEVIATHAN", sub: "Singularity Maw", mul: 7.2, color: "#c27dff" }
 };
 const ROMAN = ["", "", "Mk.II", "Mk.III", "Mk.IV", "Mk.V", "Mk.VI", "Mk.VII", "Mk.VIII"];
 function bossInfo(n) {
   const idx = Math.round(n / SECTOR_WAVES) - 1;
-  const type = ["dread", "hive", "prism", "leviathan", "tempest"][((idx % 5) + 5) % 5];
+  const type = ["dread", "hive", "prism", "tempest", "leviathan"][((idx % 5) + 5) % 5];
   const mk = Math.floor(idx / 5) + 1;
   return { type, mk, label: mk > 1 ? " " + (ROMAN[mk] || "Mk." + mk) : "" };
 }
@@ -1006,10 +1008,21 @@ function newRun(ship, save, w, h) {
     rotBeams: [],
     solarFlares: [],
     orbitalLasers: [],
+    noGoZones: [],
     deathBursts: [],
-    flareCd: 2.6,
+    flareCd: 1.5,
     mineDriftCd: 1.8,
-    laserGridCd: 2.4,
+    laserGridCd: 1.5,
+    overdrive: false,
+    sectorVictory: false,
+    victoryChosen: false,
+    odTime: 0,
+    odKills: 0,
+    odBonus: 0,
+    odThreat: 1,
+    odSpawnT: 0.6,
+    odMiniCd: 26,
+    odVexCd: 55,
     heroesSpawned: 0,
     vexDecoys: [],
     kestrelBarrier: 0,
@@ -1476,7 +1489,7 @@ function drawEnemy(c, e, tt) {
     carrier: "enemy_carrier", mcarrier: "enemy_carrier", mprism: "enemy_carrier", minelayer: "enemy_carrier",
     bulwark: "enemy_bulwark",
     bomber: "enemy_bomber", bombardier: "enemy_bomber",
-    mfrigate: "enemy_miniboss", mcruiser: "enemy_miniboss", msolar: "enemy_miniboss", elite: "enemy_miniboss",
+    mfrigate: "enemy_miniboss", mcruiser: "enemy_miniboss", msolar: "enemy_miniboss", mdredger: "enemy_miniboss", elite: "enemy_miniboss",
     sdrone: "drone_carrier",
     pod: "boss_2_pod"
   };
@@ -1659,7 +1672,7 @@ function drawEnemy(c, e, tt) {
     if (_eim) {
       if (e.kind === "weaver") c.rotate(Math.sin(e.t * 3 + (e.ph || 0)) * 0.32);
       else if (e.kind === "side") c.rotate(e.vx > 0 ? -Math.PI / 2 : Math.PI / 2);
-      const _isMini = e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "msolar" || e.kind === "elite";
+      const _isMini = e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "msolar" || e.kind === "mdredger" || e.kind === "elite";
       const sz = Math.max(
         _isMini ? 68 :
         e.kind === "bulwark" || e.kind === "bomber" || e.kind === "bombardier" || e.kind === "carrier" || e.kind === "mcarrier" || e.kind === "mprism" || e.kind === "gunship" ? 48 : 34,
@@ -1723,14 +1736,19 @@ function drawEnemy(c, e, tt) {
         c.fill();
       }
       if (_isMini || e.kind === "mcarrier" || e.kind === "mprism") {
-        const eCol = e.kind === "msolar" ? "#ffb84d" : e.kind === "mprism" ? "#ff4d9e" : "#ff6b3d";
+        const eCol = e.kind === "msolar" ? "#ffb84d" : e.kind === "mprism" ? "#ff4d9e" : e.kind === "mdredger" ? "#f59e0b" : "#ff6b3d";
         const ePulse = 0.45 + 0.35 * Math.sin(tt * 7);
         c.strokeStyle = eCol; c.globalAlpha = ePulse; c.lineWidth = 2.4;
         c.setLineDash([10, 6]);
         c.beginPath(); c.arc(0, 0, e.r + 10 + Math.sin(tt * 5) * 2.5, 0, TAU); c.stroke();
         c.setLineDash([]);
         c.globalAlpha = 1;
-        if (e.kind === "msolar" || e.kind === "mprism") {
+        if (e.kind === "mdredger") {
+          c.strokeStyle = "#c084fc"; c.lineWidth = 2;
+          c.beginPath(); c.arc(0, 2, 9 + Math.sin(tt * 6) * 1.5, 0, TAU); c.stroke();
+          c.fillStyle = "#f59e0b"; c.beginPath(); c.arc(0, 2, 5, 0, TAU); c.fill();
+          c.fillStyle = "#fef3c7"; c.beginPath(); c.arc(0, 2, 2.2, 0, TAU); c.fill();
+        } else if (e.kind === "msolar" || e.kind === "mprism") {
           c.fillStyle = eCol; c.beginPath(); c.arc(0, 2, 5.5, 0, TAU); c.fill();
           c.fillStyle = "#ffffff"; c.beginPath(); c.arc(0, 2, 2.5, 0, TAU); c.fill();
         }
@@ -2702,7 +2720,7 @@ function drawAlly(c, a, tt) {
     run2.clearT = 0;
     run2.clearPhase = "";
     run2.waveHits = 0;
-    run2.mortars = []; run2.mines = []; run2.grids = []; run2.emissiles = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = []; run2.pdLines = []; run2.empRings = []; run2.cellBolts = []; run2.solarFlares = []; run2.orbitalLasers = []; run2.deathBursts = []; run2.flareCd = 2.6; run2.mineDriftCd = 1.8; run2.laserGridCd = 2.4; run2.heroesSpawned = 0;
+    run2.mortars = []; run2.mines = []; run2.grids = []; run2.emissiles = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = []; run2.pdLines = []; run2.empRings = []; run2.cellBolts = []; run2.solarFlares = []; run2.orbitalLasers = []; run2.noGoZones = []; run2.deathBursts = []; run2.flareCd = 1.5; run2.mineDriftCd = 1.8; run2.laserGridCd = 1.5; run2.heroesSpawned = 0;
     run2.cryoBeams = []; run2.gravPods = []; run2.ionBeams = []; run2.ricochetBeams = []; run2.beamTick = 0; run2.beamPulseT = 0; run2.beamCritT = 0;
     clearMissileQueue(run2); // v0.19.2
     run2.novaCharges = auxLv(run2, "nova");
@@ -2970,10 +2988,69 @@ function drawAlly(c, a, tt) {
     sfx("triangle", 220, 660, 0.3, 0.08);
     setMode("play");
   };
+  const HISTORY_KEY = "starfall_history_v1";
+  const loadHistory = () => {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch { return []; }
+  };
+  const appendHistory = (entry) => {
+    try {
+      const list = loadHistory();
+      list.unshift(entry);
+      if (list.length > 30) list.length = 30;
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    } catch {}
+  };
+  const fmtMMSS = (sec) => {
+    const s2 = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s2 / 60);
+    const r = s2 % 60;
+    return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+  };
+  let historyBack = "hangar";
+  const startOverdrive = (run2) => {
+    if (!run2) return;
+    ensureAudio();
+    run2.overdrive = true;
+    run2.sectorVictory = true;
+    run2.victoryChosen = true;
+    run2.odTime = 0;
+    run2.odKills = 0;
+    run2.odBonus = 0;
+    run2.odThreat = 1;
+    run2.odSpawnT = 0.7;
+    run2.odMiniCd = 26;
+    run2.odVexCd = 55;
+    run2.clearPhase = "";
+    run2.mutator = "overdrive";
+    run2.mutators = ["overdrive"];
+    run2.boss = null;
+    run2.mini = null;
+    run2.enemies = [];
+    run2.eshots = [];
+    run2.pshots = [];
+    run2.tele = []; run2.mortars = []; run2.mines = []; run2.grids = []; run2.emissiles = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = []; run2.empRings = []; run2.cellBolts = []; run2.solarFlares = []; run2.orbitalLasers = []; run2.noGoZones = []; run2.deathBursts = [];
+    run2.shield = run2.maxShield;
+    run2.hull = Math.min(run2.maxHull, run2.hull + Math.round(run2.maxHull * 0.25));
+    run2.px = run2.w / 2;
+    run2.py = run2.h - 90;
+    run2.intro = 0.65;
+    run2.graceT = 1.2;
+    run2.banner = "ENDLESS OVERDRIVE";
+    run2.bannerSub = "Survive the escalating swarm · Score stacks onto your Victory!";
+    run2.bannerT = 2.6;
+    sfx("sawtooth", 240, 880, 0.45, 0.09);
+    setMode("play");
+  };
   const endRun = (run2) => {
     const s = save;
+    const outcome = run2.overdrive ? "overdrive" : (run2.sectorVictory ? "victory" : "defeat");
     const best = run2.score > s.bestScore;
-    const ns = { ...s, scrap: s.scrap + run2.scrap, keys: (s.keys || 0) + run2.dataKeys, cores: (s.cores || 0) + (run2.starCores || 0), bestScore: Math.max(s.bestScore, run2.score), bestWave: Math.max(s.bestWave, run2.wave - (run2.clearPhase ? 0 : 1)) };
+    const ns = { ...s, scrap: s.scrap + run2.scrap, keys: (s.keys || 0) + run2.dataKeys, cores: (s.cores || 0) + (run2.starCores || 0), bestScore: Math.max(s.bestScore, run2.score), bestWave: Math.max(s.bestWave, run2.sectorVictory ? Math.max(20, run2.wave) : run2.wave - (run2.clearPhase ? 0 : 1)) };
     const L = { ...freshStats(), ...(s.stats || {}) };
     const R = run2.st;
     for (const k of STAT_KEYS) if (k !== "runs" && k !== "highestWave" && k !== "bestScore") L[k] += R[k] || 0;
@@ -2986,8 +3063,33 @@ function drawAlly(c, a, tt) {
     save = ns;
     syncProgression(run2, false);
     storeSave(save);
+    appendHistory({
+      ts: Date.now(),
+      version: VERSION,
+      ship: run2.ship,
+      diff: run2.diff || "standard",
+      threatLv: run2.threatLv || 0,
+      outcome,
+      wave: run2.wave,
+      score: Math.floor(run2.score),
+      odTime: Math.round(run2.odTime || 0),
+      odKills: run2.odKills || 0,
+      odBonus: Math.floor(run2.odBonus || 0),
+      odThreat: Math.round((run2.odThreat || 1) * 100) / 100,
+      primary: { id: run2.primary, lv: run2.primaryLv },
+      aux: (run2.aux || []).map((a) => ({ id: a.id, lv: a.lv })),
+      core: run2.core || null,
+      sigLv: run2.sigLv || 1,
+      kills: R.enemiesKilled || 0,
+      bosses: R.bossesDefeated || 0,
+      minibosses: R.minibossesDefeated || 0,
+      vex: R.rivalDefeats || 0,
+      damageDealt: Math.round(R.damageDealt || 0),
+      scrapEarned: run2.scrap || 0,
+      duration: Math.round(run2.t || 0)
+    });
     renderUI();
-    result = ({ diff: run2.diff || "standard", threatLv: run2.threatLv || 0, wave: run2.wave, score: Math.floor(run2.score), scrap: run2.scrap, keys: run2.dataKeys, cores: run2.starCores || 0, contractScrap: run2.contractScrap || 0, contractKeys: run2.contractKeys || 0, earnedAchievements: [...(run2.earnedAchievements || [])], completedContracts: [...(run2.completedContracts || [])], runContracts: (save.contracts || []).map((c) => ({ ...c })), unlockedShips: [...(run2.unlockedShips || [])], best, st: { ...R }, run: run2 });
+    result = ({ outcome, odTime: Math.round(run2.odTime || 0), odKills: run2.odKills || 0, odBonus: Math.floor(run2.odBonus || 0), odThreat: Math.round((run2.odThreat || 1) * 100) / 100, diff: run2.diff || "standard", threatLv: run2.threatLv || 0, wave: run2.wave, score: Math.floor(run2.score), scrap: run2.scrap, keys: run2.dataKeys, cores: run2.starCores || 0, contractScrap: run2.contractScrap || 0, contractKeys: run2.contractKeys || 0, earnedAchievements: [...(run2.earnedAchievements || [])], completedContracts: [...(run2.completedContracts || [])], runContracts: (save.contracts || []).map((c) => ({ ...c })), unlockedShips: [...(run2.unlockedShips || [])], best, st: { ...R }, run: run2 });
     setMode("over");
   };
   const finishDraft = (run2) => {
@@ -3226,7 +3328,7 @@ function drawAlly(c, a, tt) {
     for (const em of run2.emissiles) burst(run2, em.x, em.y, "#ff8a5c", 5, 110, 0.3, 2.6);
     for (const mn of run2.mines) burst(run2, mn.x, mn.y, "#ff8a5c", 5, 110, 0.3, 2.6);
     run2.eshots = []; run2.mines = []; run2.mortars = []; run2.emissiles = []; run2.tele = [];
-    run2.grids = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = []; run2.solarFlares = []; run2.orbitalLasers = []; run2.deathBursts = [];
+    run2.grids = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = []; run2.solarFlares = []; run2.orbitalLasers = []; run2.noGoZones = []; run2.deathBursts = [];
     run2.vexShock = { x: cx, y: cy, t: 0, max: 0.7 };
     run2.shake = Math.max(run2.shake, 7);
     run2.inv = Math.max(run2.inv || 0, 0.8);
@@ -3295,14 +3397,21 @@ function drawAlly(c, a, tt) {
       if (!e.vexDefeat) beginVexDefeat(run2, e);
       return;
     }
-    const isMini = !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier" || e.kind === "msolar" || e.kind === "mprism");
+    const isMini = !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier" || e.kind === "mdredger" || e.kind === "msolar" || e.kind === "mprism");
     const isVex = e.kind === "vex";
     const big = e.kind === "boss" || isMini || isVex || e.kind === "elite" || e.kind === "gunship" || e.kind === "splitter";
     const col = e.kind === "asteroid" ? "#b9ad9c" : e.kind === "boss" ? "#ff7bd5" : "#ffb347";
     burst(run2, e.x, e.y, col, big ? 26 : 12, big ? 220 : 150, big ? 0.8 : 0.5, big ? 5 : 3.5);
     run2.parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.35, max: 0.35, size: e.r * (big ? 3 : 2.2), color: "#fff1c9", kind: "ring" });
     run2.shake = Math.max(run2.shake, e.kind === "boss" ? 9 : (e.kind === "turret" && e.hardpoint) ? 7 : big ? 2 : 0.8);
-    run2.score += e.score * diffOf().reward;
+    const killPts = e.score * diffOf().reward;
+    run2.score += killPts;
+    if (run2.overdrive && e.kind !== "asteroid" && e.kind !== "turret") {
+      run2.odKills = (run2.odKills || 0) + 1;
+      const odPts = Math.round(killPts * (0.5 + 0.25 * (run2.odThreat || 1)));
+      run2.odBonus = (run2.odBonus || 0) + odPts;
+      run2.score += odPts;
+    }
     if (e.kind === "asteroid" && !e._brokenByEnemy) {
       run2.st.asteroidsDestroyed = (run2.st.asteroidsDestroyed || 0) + 1;
       recordContract("asteroids", 1);
@@ -3351,15 +3460,17 @@ function drawAlly(c, a, tt) {
         }
       }
       if (e.kind === "msolar") {
-        run2.solarFlares = [];
+        if (!run2.enemies.some((o) => o !== e && o.hp > 0 && o.kind === "msolar")) run2.solarFlares = [];
         dropScrap(run2, e.x, e.y, 18);
-        /* quiet */
         sfx("triangle", 520, 140, 0.35, 0.09);
       } else if (e.kind === "mprism") {
-        run2.orbitalLasers = [];
+        if (!run2.enemies.some((o) => o !== e && o.hp > 0 && o.kind === "mprism")) run2.orbitalLasers = [];
         dropScrap(run2, e.x, e.y, 18);
-        /* quiet */
         sfx("triangle", 640, 160, 0.35, 0.09);
+      } else if (e.kind === "mdredger") {
+        if (!run2.enemies.some((o) => o !== e && o.hp > 0 && o.kind === "mdredger")) run2.noGoZones = [];
+        dropScrap(run2, e.x, e.y, 18);
+        sfx("triangle", 460, 130, 0.35, 0.09);
       }
       pop(run2, e.x, e.y - 26, "+1 ⚷", "#ffd24c", 13);
     }
@@ -3486,7 +3597,7 @@ function drawAlly(c, a, tt) {
       sfx("boom", big ? 700 : 1100, 80, big ? 0.45 : 0.22, big ? 0.18 : 0.08);
     }
   };
-  const isMinibossKind = (e) => !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier" || e.kind === "msolar" || e.kind === "mprism");
+  const isMinibossKind = (e) => !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier" || e.kind === "mdredger" || e.kind === "msolar" || e.kind === "mprism");
   // v0.29.3: minibosses, Vex, and bosses stay invulnerable until fully onscreen, then latch entered.
   const isEntryInvuln = (e) => {
     if (!e || e.entered) return false;
@@ -3904,6 +4015,9 @@ function drawAlly(c, a, tt) {
       case "mcarrier":
         base.hp = 320 * 1.40 * hpS; base.vy = 40; base.r = 28; base.score = 650; base.scrap = 14; base.elite = true; base.dmg = 24; base.fire = 1.5; base.fire2 = 3.6; base.warpIn = 0.9; base.label = "CARRIER CORVETTE";
         break;
+      case "mdredger":
+        base.hp = 315 * 1.40 * hpS; base.vy = 40; base.r = 28; base.score = 680; base.scrap = 15; base.elite = true; base.dmg = 24; base.fire = 1.65; base.fire2 = 1.8; base.armor = 0.08; base.warpIn = 0.9; base.label = "RIFT DREDGER";
+        break;
       case "msolar":
         base.hp = 260 * 1.40 * hpS; base.vy = 44; base.r = 28; base.score = 680; base.scrap = 16; base.elite = true; base.dmg = 24; base.fire = 1.55; base.armor = 0.08; base.warpIn = 0.85; base.label = "SOLAR LANCE CRUISER";
         break;
@@ -3952,7 +4066,7 @@ function drawAlly(c, a, tt) {
     if (n >= 9 && (kind === "gunship" || kind === "elite" || kind === "bombardier" || kind === "bulwark" || kind === "bomber" || kind === "mfrigate" || kind === "mcruiser" || kind === "mcarrier")) {
       base.armor = Math.min(0.28, (n - 8) * 0.025);
     }
-    const heroEligible = !(opts && opts.noHero) && !["asteroid", "boss", "turret", "vex", "mfrigate", "mcruiser", "mcarrier", "msolar", "mprism", "frag", "pod", "sdrone"].includes(kind);
+    const heroEligible = !(opts && opts.noHero) && !["asteroid", "boss", "turret", "vex", "mfrigate", "mcruiser", "mcarrier", "mdredger", "msolar", "mprism", "frag", "pod", "sdrone"].includes(kind);
     const isHeroWave = run2.waveTheme === "hero_vanguard";
     const maxWaveHeroes = isHeroWave ? (n >= 8 ? 3 : 2) : (n >= 6 ? 2 : 1);
     const activeHeroes = run2.enemies.filter((x) => x.hp > 0 && x.hero).length;
@@ -3969,7 +4083,7 @@ function drawAlly(c, a, tt) {
       base.scrap = Math.max(base.scrap + 3, Math.round(base.scrap * 2.8));
       if (base.fire > 0) base.fire *= 0.76;
     }
-    if (hasThreat(run2, "aegis_fleet") && ["gunship", "bulwark", "cruiser", "bomber", "elite", "mfrigate", "mcruiser", "mcarrier"].includes(kind)) {
+    if (hasThreat(run2, "aegis_fleet") && ["gunship", "bulwark", "cruiser", "bomber", "elite", "mfrigate", "mcruiser", "mcarrier", "mdredger"].includes(kind)) {
       base.shielded = true;
       const aegisAdd = Math.max(26, Math.round(base.maxHp * 0.42));
       base.maxShieldHp = Math.max(base.maxShieldHp || 0, aegisAdd);
@@ -3977,7 +4091,7 @@ function drawAlly(c, a, tt) {
       base.sRegen = 0;
       base.aegisRegen = true;
     }
-    if (hasThreat(run2, "emp_disruptors") && (base.hero || kind === "mfrigate" || kind === "mcruiser" || kind === "mcarrier" || kind === "vex")) {
+    if (hasThreat(run2, "emp_disruptors") && (base.hero || kind === "mfrigate" || kind === "mcruiser" || kind === "mcarrier" || kind === "mdredger" || kind === "vex")) {
       base.empCd = rnd(3.2, 4.8);
     }
     if (kind !== "asteroid" && kind !== "turret") run2.st.enemiesSpawned++;
@@ -4431,18 +4545,18 @@ function drawAlly(c, a, tt) {
       }
     }
     run2.mines = run2.mines.filter((m) => m.life > 0 && !m.detonated && (m.hp === undefined || m.hp > 0));
-    // v0.25 Environmental Hazards tied to killable miniboss emitters (msolar / mprism)
-    const solarEmitter = hasMut(run2, "solar_flare") ? run2.enemies.find((e) => e.hp > 0 && e.kind === "msolar") : null;
+    // v0.30 Snappier miniboss hazard loops (works on mutator waves, Team-Ups, and Overdrive)
+    const solarEmitter = run2.enemies.find((e) => e.hp > 0 && e.kind === "msolar" && !isEntryInvuln(e));
     if (solarEmitter && !run2.clearPhase && run2.mutator !== "boss") {
-      run2.flareCd = (run2.flareCd === undefined ? 2.4 : run2.flareCd) - dt;
+      run2.flareCd = (run2.flareCd === undefined ? 1.4 : run2.flareCd) - dt;
       if (run2.flareCd <= 0 && run2.solarFlares.length < 3) {
-        run2.flareCd = Math.max(2.6, 4.3 - Math.min(1.2, run2.wave * 0.07) - (run2.threatLv || 0) * 0.15);
+        run2.flareCd = Math.max(1.75, 2.85 - Math.min(0.85, run2.wave * 0.05) - (run2.threatLv || 0) * 0.12);
         const cnt = run2.wave >= 6 || (run2.threatLv || 0) >= 2 ? 2 : 1;
         for (let k = 0; k < cnt; k++) {
           const fx = k === 0 ? clamp(run2.px + rnd(-65, 65), 48, run2.w - 48) : rnd(48, run2.w - 48);
-          run2.solarFlares.push({ x: fx, w: 62, t: 0, warn: 1.2, dur: 1.05, emitter: solarEmitter });
+          run2.solarFlares.push({ x: fx, w: 62, t: 0, warn: 0.85, dur: 0.90, emitter: solarEmitter });
         }
-        sfx("sine", 320, 680, 0.28, 0.04);
+        sfx("sine", 320, 680, 0.24, 0.04);
       }
     }
     for (const fl of run2.solarFlares) {
@@ -4523,23 +4637,41 @@ function drawAlly(c, a, tt) {
         run2.mines.push({ x: rnd(32, run2.w - 32), y: -16, vx: rnd(-18, 18), vy: rnd(56, 86), r: 12, hp: 16 + run2.wave * 2, life: 13, arm: 0.35, shrapnel: true, prox: true, proxR: 88, amber: true });
       }
     }
-    const prismEmitter = hasMut(run2, "laser_grid") ? run2.enemies.find((e) => e.hp > 0 && e.kind === "mprism") : null;
+    const prismEmitter = run2.enemies.find((e) => e.hp > 0 && e.kind === "mprism" && !isEntryInvuln(e));
     if (prismEmitter && !run2.clearPhase && run2.mutator !== "boss") {
-      run2.laserGridCd = (run2.laserGridCd === undefined ? 2.4 : run2.laserGridCd) - dt;
+      run2.laserGridCd = (run2.laserGridCd === undefined ? 1.4 : run2.laserGridCd) - dt;
       if (run2.laserGridCd <= 0 && run2.orbitalLasers.length < 3) {
-        run2.laserGridCd = Math.max(2.2, 3.7 - Math.min(1.0, run2.wave * 0.06) - (run2.threatLv || 0) * 0.14);
+        run2.laserGridCd = Math.max(1.5, 2.5 - Math.min(0.75, run2.wave * 0.05) - (run2.threatLv || 0) * 0.12);
         const diag = Math.random() < 0.45;
         if (diag) {
           const fromL = Math.random() < 0.5;
           const y1 = rnd(run2.h * 0.22, run2.h * 0.58);
           const y2 = rnd(run2.h * 0.42, run2.h * 0.84);
-          run2.orbitalLasers.push({ x1: fromL ? 0 : run2.w, y1, x2: fromL ? run2.w : 0, y2, t: 0, warn: 1.15, dur: 0.45, w: 10, emitter: prismEmitter });
+          run2.orbitalLasers.push({ x1: fromL ? 0 : run2.w, y1, x2: fromL ? run2.w : 0, y2, t: 0, warn: 0.82, dur: 0.42, w: 10, emitter: prismEmitter });
         } else {
           const gy = clamp(run2.py + rnd(-75, 45), run2.h * 0.32, run2.h * 0.84);
-          run2.orbitalLasers.push({ x1: 0, y1: gy, x2: run2.w, y2: gy, t: 0, warn: 1.15, dur: 0.45, w: 10, emitter: prismEmitter });
+          run2.orbitalLasers.push({ x1: 0, y1: gy, x2: run2.w, y2: gy, t: 0, warn: 0.82, dur: 0.42, w: 10, emitter: prismEmitter });
         }
-        sfx("sine", 980, 1480, 0.18, 0.035);
+        sfx("sine", 980, 1480, 0.16, 0.035);
       }
+    }
+    if (run2.noGoZones && run2.noGoZones.length) {
+      for (const z of run2.noGoZones) {
+        z.t += dt;
+        if (z.t > z.warn) {
+          z.x += z.vx * dt;
+          z.y += z.vy * dt;
+          if (z.x < z.r * 0.65 && z.vx < 0) z.vx = -z.vx;
+          if (z.x > run2.w - z.r * 0.65 && z.vx > 0) z.vx = -z.vx;
+          if (z.y < run2.h * 0.26 && z.vy < 0) z.vy = -z.vy;
+          if (z.y > run2.h * 0.88 && z.vy > 0) z.vy = -z.vy;
+          if (z.t <= z.warn + z.dur && !run2.dying && !run2.clearPhase && !(run2.intro > 0)) {
+            const hr = z.r - 4 + run2.hitR;
+            if (dist2(run2.px, run2.py, z.x, z.y) < hr * hr) hurtPlayer(run2, 14);
+          }
+        }
+      }
+      run2.noGoZones = run2.noGoZones.filter((z) => z.t < z.warn + z.dur + 0.35);
     }
     for (const ol of run2.orbitalLasers) {
       ol.t += dt;
@@ -5102,7 +5234,7 @@ function drawAlly(c, a, tt) {
       }
 
     } else if (b.btype === "leviathan") {
-      // Boss 4: Gravity Leviathan — Heavy Figure-8 Orbital Drift around Singularity Pull-Wells
+      // Boss 5 (Final): Gravity Leviathan — Heavy Figure-8 Orbital Drift around Singularity Pull-Wells
       b.orbT = (b.orbT || 0) + dt * (phase === 3 ? 0.68 : 0.54);
       const gx = run2.w * 0.5 + Math.sin(b.orbT) * (run2.w * 0.5 - 92);
       const gy = 154 + Math.sin(b.orbT * 2) * 44;
@@ -5132,36 +5264,36 @@ function drawAlly(c, a, tt) {
           sfx("sine", 240, 110, 0.5, 0.08);
         }
       } else {
-        // v0.29.3: Phase 2/3 alternate readable beats instead of overlapping independent timers.
-        // 0 pause, 1 curved ribbon volley, 2 pause, 3 well/sparse bolts, 4 pause, 5 wide-gap gate, 6 pause.
-        if (b.levBeat === undefined) { b.levBeat = 0; b.levBeatT = 0.45; b.levShots = 0; b.gateQueue = 0; }
+        // v0.30 Final Boss 5: Choreographed alternating beats tuned up from v0.29.3 (tighter pauses, faster bolts, 3-sweep P3, 3-slot P3 gate).
+        // 0 pause, 1 curved ribbon volley, 2 pause, 3 well/escort bolts, 4 pause, 5 gate curtain, 6 pause.
+        if (b.levBeat === undefined) { b.levBeat = 0; b.levBeatT = 0.36; b.levShots = 0; b.levSweepLeft = 0; b.gateQueue = 0; }
         b.levBeatT -= dt;
-        const curveDir = (b.levCurveDir = b.levCurveDir || 1);
-        const ribbon = phase === 3 ? 0.62 : 0.52;
-        const boltSpd = spd * 0.76 * 0.87;
-        const gateSpd = spd * 0.78 * 0.87;
+        const ribbon = phase === 3 ? 0.68 : 0.56;
+        const boltSpd = spd * 0.76 * 0.95;
+        const gateSpd = spd * 0.78 * 0.95;
         const fireRibbon = () => {
           b.levCurveDir = -(b.levCurveDir || 1);
           const dir = b.levCurveDir;
-          const arcStart = (b.spin || 0) + (b.levShots || 0) * 0.18;
-          const cnt = phase === 3 ? 9 : 8;
+          const arcStart = (b.spin || 0) + (b.levShots || 0) * 0.2;
+          const cnt = phase === 3 ? 10 : 8;
           for (let k = 0; k < cnt; k++) {
-            eShoot(run2, b.x, b.y + 8, arcStart + k * 0.34, boltSpd, 11, { ribbonCurve: dir * ribbon });
+            eShoot(run2, b.x, b.y + 8, arcStart + k * 0.32, boltSpd, 11, { ribbonCurve: dir * ribbon });
           }
           b.levShots = (b.levShots || 0) + 1;
         };
         const spawnGate = (prevGap) => {
           const slots = 10;
-          let gap = Math.floor(rnd(1, slots - 4));
+          const gapSpan = phase === 3 ? 3 : 4; // P2: 4-slot gap, P3: 3-slot gap
+          let gap = Math.floor(rnd(1, slots - gapSpan));
           if (typeof prevGap === "number" && Math.abs(gap - prevGap) < 3) {
-            gap = prevGap < slots / 2 ? Math.min(slots - 5, prevGap + 4) : Math.max(1, prevGap - 4);
+            gap = prevGap < slots / 2 ? Math.min(slots - gapSpan - 1, prevGap + 4) : Math.max(1, prevGap - 4);
           }
           b.lastGap = gap;
-          const oscAmp = phase === 3 ? 22 : 18;
-          const oscFreq = 2.2;
+          const oscAmp = phase === 3 ? 24 : 18;
+          const oscFreq = phase === 3 ? 2.45 : 2.2;
           const oscPh = 0;
           for (let k = 0; k < slots; k++) {
-            if (k >= gap && k <= gap + 3) continue; // 4-slot guaranteed gap
+            if (k >= gap && k < gap + gapSpan) continue;
             const sx = 20 + k * ((run2.w - 40) / (slots - 1));
             eShoot(run2, sx, b.y + 28, Math.PI / 2, gateSpd, 12, { baseX: sx, oscAmp, oscFreq, oscPh, t: 0 });
           }
@@ -5170,33 +5302,36 @@ function drawAlly(c, a, tt) {
           const beat = b.levBeat;
           if (beat === 0 || beat === 2 || beat === 4 || beat === 6) {
             b.levBeat = (beat + 1) % 7;
-            b.levBeatT = b.levBeat === 0 ? 0.55 : 1.45;
-            if (b.levBeat === 1) { fireRibbon(); b.levVolleyT = 0.78; }
+            const actDur = phase === 3 ? 1.15 : 1.2;
+            b.levBeatT = b.levBeat === 0 ? 0.42 : (b.levBeat === 1 && phase === 3 ? 1.38 : actDur);
+            if (b.levBeat === 1) { fireRibbon(); b.levSweepLeft = phase === 3 ? 2 : 1; b.levVolleyT = phase === 3 ? 0.46 : 0.62; }
             if (b.levBeat === 3) {
               if (phase === 3 && run2.wells.length < 1) {
                 const wx = rnd(80, run2.w - 80);
                 const wy = rnd(run2.h * 0.40, run2.h * 0.62);
-                run2.wells.push({ x: wx, y: wy, r: 156, rad: 156, str: 96 * Math.min(1.18, mkb), t: 0, life: 2.3, maxLife: 2.3, collapseWarn: 0.9, burstCnt: 8, spinDir: b.levCurveDir || 1 });
+                run2.wells.push({ x: wx, y: wy, r: 164, rad: 164, str: 112 * Math.min(1.22, mkb), t: 0, life: 2.55, maxLife: 2.55, collapseWarn: 0.9, burstCnt: 9, spinDir: b.levCurveDir || 1 });
                 sfx("sine", 240, 110, 0.5, 0.08);
               }
               const aa = aim(run2, b.x, b.y);
-              for (const sd of [-1, 1]) eShoot(run2, b.x + sd * 42, b.y + 14, aa + sd * 0.28, boltSpd * 0.92, 11, { ribbonCurve: (b.levCurveDir || 1) * ribbon * 0.7 });
-              if (run2.mines.length < 3) {
+              const eSpread = phase === 3 ? [-1, 0, 1] : [-1, 1];
+              for (const sd of eSpread) eShoot(run2, b.x + sd * 38, b.y + 14, aa + sd * 0.24, boltSpd * 0.94, 11, { ribbonCurve: (b.levCurveDir || 1) * ribbon * 0.68 });
+              if (run2.mines.length < 4) {
                 const safeX = run2.wells.length ? (run2.wells[0].x < run2.w / 2 ? run2.w * 0.72 : run2.w * 0.28) : run2.w * 0.5;
                 let mx = clamp(safeX + rnd(-30, 30), 48, run2.w - 48);
-                run2.mines.push({ x: mx, y: rnd(run2.h * 0.46, run2.h * 0.64), r: 10, hp: 14, life: 4.6, arm: 0.75, shrapnel: true, amber: true });
+                run2.mines.push({ x: mx, y: rnd(run2.h * 0.46, run2.h * 0.64), r: 10, hp: 14, life: 4.8, arm: 0.7, shrapnel: true, amber: true });
               }
             }
             if (b.levBeat === 5) spawnGate(b.lastGap);
           } else {
             b.levBeat = (beat + 1) % 7;
-            b.levBeatT = 0.55;
+            b.levBeatT = phase === 3 ? 0.40 : 0.44;
           }
-        } else if (b.levBeat === 1) {
+        } else if (b.levBeat === 1 && (b.levSweepLeft || 0) > 0) {
           b.levVolleyT = (b.levVolleyT || 0) - dt;
-          if (b.levVolleyT <= 0 && (b.levShots || 0) % 2 === 1) {
+          if (b.levVolleyT <= 0) {
             fireRibbon();
-            b.levVolleyT = 9;
+            b.levSweepLeft -= 1;
+            b.levVolleyT = phase === 3 ? 0.46 : 9;
           }
         }
       }
@@ -6057,6 +6192,11 @@ function drawAlly(c, a, tt) {
       if (run2.py < -70 || run2.clearT > 0.9) {
         run2.clearPhase = "done";
         run2.bannerT = 0; run2.banner = ""; run2.bannerSub = "";
+        if (run2.wave === 20 && !run2.overdrive && !run2.victoryChosen) {
+          run2.sectorVictory = true;
+          setMode("victory_choice");
+          return;
+        }
         draft = rollDraft(run2);
         recordTelemetryOffered(draft);
         rerolls = tsum("reroll", "reroll2") + ((run2.coreLv || 0) >= 4 ? 1 : 0);
@@ -6146,10 +6286,27 @@ function drawAlly(c, a, tt) {
         sfx("sawtooth", 240, 620, 0.3, 0.08);
       } else if (run2.wave >= 6 && run2.wave % SECTOR_WAVES === 2) {
         const mkKind = MINIBOSS_IDS[Math.floor((run2.wave - 6) / SECTOR_WAVES) % MINIBOSS_IDS.length];
-        const mb = mkEnemy(run2, mkKind, run2.w / 2, -45, 0);
-        run2.enemies.push(mb); run2.mini = mb;
-        pop(run2, run2.w / 2, 54, "MINIBOSS", MINIBOSSES[mkKind].color, 13);
-        sfx("sawtooth", 180, 420, 0.35, 0.08);
+        const teamChance = run2.wave >= 15 ? 0.60 : (run2.wave >= 10 || (run2.threatLv || 0) >= 2) ? 0.35 : 0;
+        if (Math.random() < teamChance) {
+          const partners = TEAMUP_MINI_IDS.filter((id) => id !== mkKind);
+          const mk2 = partners[Math.floor(Math.random() * partners.length)];
+          const m1 = mkEnemy(run2, mkKind, run2.w * 0.30, -45, 0);
+          const m2 = mkEnemy(run2, mk2, run2.w * 0.70, -52, 0);
+          for (const m of [m1, m2]) {
+            m.hp = Math.round(m.hp * 0.80); m.maxHp = m.hp;
+            if (m.maxShieldHp) { m.maxShieldHp = Math.round(m.maxShieldHp * 0.80); m.shieldHp = m.maxShieldHp; }
+          }
+          run2.enemies.push(m1, m2); run2.mini = m1;
+          run2.banner = "MINIBOSS TEAM-UP";
+          run2.bannerSub = MINIBOSSES[mkKind].name + " + " + MINIBOSSES[mk2].name;
+          run2.bannerT = 2.0;
+          sfx("sawtooth", 180, 520, 0.42, 0.09);
+        } else {
+          const mb = mkEnemy(run2, mkKind, run2.w / 2, -45, 0);
+          run2.enemies.push(mb); run2.mini = mb;
+          pop(run2, run2.w / 2, 54, "MINIBOSS", MINIBOSSES[mkKind].color, 13);
+          sfx("sawtooth", 180, 420, 0.35, 0.08);
+        }
       }
     }
     // v0.23: Kestrel-7 is now summoned via the rare KESTREL-7 beacon pickup (or Distress Beacon passive).
@@ -6213,9 +6370,60 @@ function drawAlly(c, a, tt) {
     }
     run2.pupDropCd = Math.max(0, (run2.pupDropCd || 0) - dt);
     const vexDuel = run2.enemies.some(vexAlive);
-    const miniActive = run2.enemies.some((e) => e.hp > 0 && !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier" || e.kind === "msolar" || e.kind === "mprism" || e.kind === "elite"));
+    const miniActive = run2.enemies.some((e) => e.hp > 0 && !e.sectorHeavy && (e.kind === "mfrigate" || e.kind === "mcruiser" || e.kind === "mcarrier" || e.kind === "mdredger" || e.kind === "msolar" || e.kind === "mprism" || e.kind === "elite"));
     const champActive = !miniActive && run2.enemies.some((e) => e.hp > 0 && e.hero);
-    if (run2.mutator !== "boss" && !vexDuel && !miniActive && run2.spawned < run2.quota) {
+    if (run2.overdrive && !run2.dead && !run2.dying) {
+      run2.odTime = (run2.odTime || 0) + dt;
+      const tMin = run2.odTime / 60;
+      const odScale = 1 + 0.08 * tMin + 0.045 * tMin * tMin;
+      run2.odThreat = odScale;
+      const drip = 25 * odScale * dt;
+      run2.odBonus = (run2.odBonus || 0) + drip;
+      run2.score += drip;
+      run2.odSpawnT = (run2.odSpawnT || 0) - dt;
+      const odCap = Math.min(28, 12 + Math.floor(tMin * 2.5));
+      if (run2.odSpawnT <= 0 && activeRegularEnemies(run2) < odCap) {
+        const beforeLen = run2.enemies.length;
+        spawnOne(run2);
+        for (let i = beforeLen; i < run2.enemies.length; i++) {
+          const ne = run2.enemies[i];
+          if (ne && ne.kind !== "asteroid") {
+            ne.hp = Math.round(ne.hp * odScale); ne.maxHp = ne.hp;
+            if (ne.maxShieldHp) { ne.maxShieldHp = Math.round(ne.maxShieldHp * odScale); ne.shieldHp = ne.maxShieldHp; }
+          }
+        }
+        run2.odSpawnT = Math.max(0.16, 0.72 / Math.sqrt(odScale)) * rnd(0.8, 1.15);
+      }
+      run2.odMiniCd = (run2.odMiniCd === undefined ? 26 : run2.odMiniCd) - dt;
+      if (run2.odMiniCd <= 0 && !miniActive) {
+        run2.odMiniCd = Math.max(18, 28 - tMin * 1.4);
+        const k1 = TEAMUP_MINI_IDS[Math.floor(Math.random() * TEAMUP_MINI_IDS.length)];
+        const others = TEAMUP_MINI_IDS.filter((id) => id !== k1);
+        const k2 = others[Math.floor(Math.random() * others.length)];
+        const m1 = mkEnemy(run2, k1, run2.w * 0.30, -45, 0);
+        const m2 = mkEnemy(run2, k2, run2.w * 0.70, -52, 0);
+        for (const m of [m1, m2]) {
+          m.hp = Math.round(m.hp * 0.80 * odScale); m.maxHp = m.hp;
+          if (m.maxShieldHp) { m.maxShieldHp = Math.round(m.maxShieldHp * 0.80 * odScale); m.shieldHp = m.maxShieldHp; }
+        }
+        run2.enemies.push(m1, m2); run2.mini = m1;
+        run2.banner = "OVERDRIVE TEAM-UP";
+        run2.bannerSub = MINIBOSSES[k1].name + " + " + MINIBOSSES[k2].name;
+        run2.bannerT = 1.9;
+        sfx("sawtooth", 190, 540, 0.38, 0.08);
+      }
+      run2.odVexCd = (run2.odVexCd === undefined ? 55 : run2.odVexCd) - dt;
+      if (run2.odVexCd <= 0 && !vexDuel) {
+        run2.odVexCd = Math.max(38, 55 - tMin * 2);
+        run2.vexCount = (run2.vexCount || 0) + 1;
+        const vx = mkEnemy(run2, "vex", run2.w / 2, -45, 0);
+        vx.hp = Math.round(vx.hp * Math.min(2.5, 0.75 * odScale)); vx.maxHp = vx.hp;
+        run2.enemies.push(vx); run2.mini = vx;
+        radioMsg(run2, "VEX", "Overdrive ambush — let's see how long you last!", "#ff4d6d", 3.0);
+        sfx("sawtooth", 240, 620, 0.3, 0.08);
+      }
+    }
+    if (!run2.overdrive && run2.mutator !== "boss" && !vexDuel && !miniActive && run2.spawned < run2.quota) {
       run2.spawnT -= dt;
       if (run2.spawnT <= 0) {
         const cap = champActive ? Math.max(3, Math.floor(maxActiveEnemies(run2) * 0.55)) : maxActiveEnemies(run2);
@@ -6666,6 +6874,29 @@ function drawAlly(c, a, tt) {
             e.fire = 1.6;
             const a = aim(run2, e.x, e.y);
             for (let k = -1; k <= 1; k++) eShoot(run2, e.x, e.y + 14, a + k * 0.24, eShotSpd(run2, 215), 13);
+          }
+          break;
+        }
+        case "mdredger": {
+          if (e.y < run2.h * 0.21) e.y += e.vy * edt;
+          else e.x = clamp(e.x + Math.sin(e.t * 0.72 + (e.ph || 0)) * 84 * edt, 48, run2.w - 48);
+          e.fire -= edt / diffOf().fire;
+          if (e.fire <= 0) {
+            e.fire = 1.85;
+            const a = aim(run2, e.x, e.y + 10);
+            eShoot(run2, e.x - 14, e.y + 12, a - 0.14, eShotSpd(run2, 200), 11);
+            eShoot(run2, e.x + 14, e.y + 12, a + 0.14, eShotSpd(run2, 200), 11);
+          }
+          e.fire2 = (e.fire2 === undefined ? 1.8 : e.fire2) - edt;
+          if (e.fire2 <= 0 && !isEntryInvuln(e) && (run2.noGoZones || []).length < 3) {
+            e.fire2 = rnd(2.8, 3.4);
+            const zr = rnd(62, 76);
+            const zx = clamp(run2.px + rnd(-80, 80), zr + 16, run2.w - zr - 16);
+            const zy = clamp(run2.py + rnd(-110, 40), run2.h * 0.36, run2.h * 0.80);
+            const ang = rnd(0, TAU);
+            const spdZ = rnd(18, 28);
+            run2.noGoZones.push({ x: zx, y: zy, r: zr, vx: Math.cos(ang) * spdZ, vy: Math.sin(ang) * spdZ * 0.65 + 10, t: 0, warn: 1.0, dur: 6.0, emitter: e });
+            sfx("sine", 180, 340, 0.28, 0.05);
           }
           break;
         }
@@ -7342,7 +7573,7 @@ function drawAlly(c, a, tt) {
     run2.novas = run2.novas.filter((n) => n.t > 0);
     if (run2.dead) return;
     const hasRealEnemies = run2.enemies.some((e) => (e.hp > 0 || e.vexDefeat) && e.kind !== "turret" && e.kind !== "asteroid");
-    const done = run2.mutator === "boss" ? run2.boss === null : (run2.spawned >= run2.quota && !hasRealEnemies);
+    const done = run2.overdrive ? false : (run2.mutator === "boss" ? run2.boss === null : (run2.spawned >= run2.quota && !hasRealEnemies));
     if (done && !run2.clearPhase) {
       run2.clearPhase = "vacuum";
       run2.clearT = 0;
@@ -7350,7 +7581,7 @@ function drawAlly(c, a, tt) {
       for (const sh of run2.eshots) { if (run2.parts.length < 80) run2.parts.push({ x: sh.x, y: sh.y, vx: rnd(-40, 40), vy: rnd(-40, 40), life: 0.35, max: 0.35, size: 3, color: "#ffd9a0", kind: "dot" }); }
       for (const ast of run2.enemies) { if (ast.kind === "asteroid") burst(run2, ast.x, ast.y, "#b9ad9c", 5, 80, 0.35, 2.5); }
       run2.eshots = [];
-      run2.tele = []; run2.mortars = []; run2.mines = []; run2.grids = []; run2.emissiles = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = []; run2.empRings = []; run2.cellBolts = []; run2.solarFlares = []; run2.orbitalLasers = []; run2.deathBursts = [];
+      run2.tele = []; run2.mortars = []; run2.mines = []; run2.grids = []; run2.emissiles = []; run2.wells = []; run2.rotBeams = []; run2.vexDecoys = []; run2.empRings = []; run2.cellBolts = []; run2.solarFlares = []; run2.orbitalLasers = []; run2.noGoZones = []; run2.deathBursts = [];
       run2.enemies = [];
       run2.banner = "WAVE " + run2.wave + " CLEAR";
       run2.bannerSub = "Collecting salvage...";
@@ -8262,6 +8493,47 @@ function drawAlly(c, a, tt) {
         }
       }
     }
+    for (const z of run2.noGoZones || []) {
+      const armed = z.t > z.warn;
+      const fadeOut = z.t > z.warn + z.dur ? clamp(1 - (z.t - (z.warn + z.dur)) / 0.35, 0, 1) : 1;
+      if (z.emitter && z.emitter.hp > 0 && !armed) {
+        c.strokeStyle = "rgba(245,158,11,0.34)";
+        c.lineWidth = 1.5; c.setLineDash([5, 5]);
+        c.beginPath(); c.moveTo(z.emitter.x, z.emitter.y); c.lineTo(z.x, z.y); c.stroke();
+        c.setLineDash([]);
+      }
+      c.save();
+      c.globalAlpha = fadeOut;
+      if (!armed) {
+        const frac = clamp(z.t / z.warn, 0, 1);
+        const pulse = 0.45 + 0.4 * Math.abs(Math.sin(tt * 14));
+        c.fillStyle = "rgba(245,158,11," + (0.06 + frac * 0.10).toFixed(2) + ")";
+        c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.fill();
+        c.strokeStyle = "rgba(251,191,36," + pulse.toFixed(2) + ")";
+        c.lineWidth = 2.2; c.setLineDash([8, 6]);
+        c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.stroke();
+        c.setLineDash([]);
+        c.strokeStyle = "rgba(255,90,47,0.75)"; c.lineWidth = 2;
+        c.beginPath(); c.arc(z.x, z.y, z.r * frac, 0, TAU); c.stroke();
+        c.fillStyle = "#fde68a"; c.font = "bold 10px sans-serif"; c.textAlign = "center";
+        c.fillText("⚠ RIFT ZONE", z.x, z.y + 4);
+      } else {
+        c.fillStyle = "rgba(239,68,68,0.20)";
+        c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.fill();
+        c.fillStyle = "rgba(245,158,11,0.12)";
+        c.beginPath(); c.arc(z.x, z.y, z.r * 0.62, 0, TAU); c.fill();
+        c.strokeStyle = "#ff5a2f"; c.lineWidth = 2.6;
+        c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.stroke();
+        c.save(); c.translate(z.x, z.y); c.rotate(tt * 0.85);
+        c.strokeStyle = "rgba(251,191,36,0.78)"; c.lineWidth = 1.8; c.setLineDash([10, 8]);
+        c.beginPath(); c.arc(0, 0, z.r * 0.78, 0, TAU); c.stroke();
+        c.setLineDash([]);
+        c.restore();
+        c.fillStyle = "rgba(255,210,130,0.75)"; c.font = "bold 10px sans-serif"; c.textAlign = "center";
+        c.fillText("☢", z.x, z.y + 4);
+      }
+      c.restore();
+    }
     for (const fl of run2.solarFlares) {
       const hot = fl.t > fl.warn;
       if (fl.emitter && fl.emitter.hp > 0) {
@@ -8417,16 +8689,19 @@ function drawAlly(c, a, tt) {
     }
     // v0.29 Slim Non-Overlapping Top HUD: Wave/Score/Currencies/Track/Buttons live in #playhud ABOVE #playfield
     {
-      const subTag = (run2.threatLv > 0 ? "T" + run2.threatLv : "") + (save.difficulty && save.difficulty !== "standard" ? (run2.threatLv > 0 ? "·" : "") + diffOf().name.slice(0, 3).toUpperCase() : "");
+      const waveTxt = run2.overdrive ? ("OD " + fmtMMSS(run2.odTime)) : ("W" + run2.wave);
+      const subTag = run2.overdrive
+        ? ("×" + (run2.odThreat || 1).toFixed(1) + "·" + (run2.odKills || 0) + "☠")
+        : ((run2.threatLv > 0 ? "T" + run2.threatLv : "") + (save.difficulty && save.difficulty !== "standard" ? (run2.threatLv > 0 ? "·" : "") + diffOf().name.slice(0, 3).toUpperCase() : ""));
       const showC = coresDiscovered(save, run2);
       const scStr = Math.floor(run2.score).toLocaleString();
-      const sig = run2.wave + "|" + subTag + "|" + scStr + "|" + run2.scrap + "|" + run2.dataKeys + "|" + (showC ? run2.starCores : "-");
+      const sig = waveTxt + "|" + subTag + "|" + scStr + "|" + run2.scrap + "|" + run2.dataKeys + "|" + (showC ? run2.starCores : "-");
       if (sig !== lastHudSig) {
         lastHudSig = sig;
-        if (hudWaveEl) hudWaveEl.textContent = "W" + run2.wave;
+        if (hudWaveEl) hudWaveEl.textContent = waveTxt;
         if (hudTagEl) {
           hudTagEl.textContent = subTag;
-          hudTagEl.style.color = run2.threatLv > 0 ? "#e879f9" : (save.difficulty === "ace" ? "#ff8a95" : "#8dffbf");
+          hudTagEl.style.color = run2.overdrive ? "#f59e0b" : run2.threatLv > 0 ? "#e879f9" : (save.difficulty === "ace" ? "#ff8a95" : "#8dffbf");
         }
         if (hudScoreEl) hudScoreEl.textContent = scStr;
         if (hudScrapEl) hudScrapEl.textContent = "◆ " + run2.scrap;
@@ -8442,7 +8717,8 @@ function drawAlly(c, a, tt) {
       const act = COMBAT_BUFF_IDS.filter((k) => run2.pu[k] > 0);
       if (run2.pu.emp > 0) act.push("emp");
       if (run2.pu.magnet > 0) act.push("magnet");
-      const top = (run2.boss && run2.boss.hp > 0) ? 46 : (run2.mini && run2.mini.hp > 0) ? 38 : 10;
+      const activeMinis = run2.enemies.filter((e) => e.hp > 0 && (e.kind === "vex" || isMinibossKind(e)));
+      const top = (run2.boss && run2.boss.hp > 0) ? 46 : activeMinis.length > 0 ? 38 : 10;
       act.forEach((k, idx) => {
         const y = top + idx * 14;
         const P = PUPS[k];
@@ -8528,13 +8804,14 @@ function drawAlly(c, a, tt) {
       c.fillRect(x0 + bwid * 0.33 - 1, y0 - 2, 2, 14);
       c.fillRect(x0 + bwid * 0.66 - 1, y0 - 2, 2, 14);
     }
-    if (run2.mini && run2.mini.hp > 0 && !(run2.boss && run2.boss.hp > 0)) {
-      const m = run2.mini;
+    const _hudMinis = !(run2.boss && run2.boss.hp > 0) ? run2.enemies.filter((e) => e.hp > 0 && (e.kind === "vex" || isMinibossKind(e))) : [];
+    if (_hudMinis.length === 1) {
+      const m = _hudMinis[0];
       const x0 = 24, y0 = 10, mwid = w - 48;
       const vexBar = m.kind === "vex";
       const bh = vexBar ? 11 : 8;
       c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(x0, y0, mwid, bh);
-      c.fillStyle = vexBar ? (m.vphase === 2 ? "#ff4d2e" : "#ff2e4d") : "#ff9b42";
+      c.fillStyle = vexBar ? (m.vphase === 2 ? "#ff4d2e" : "#ff2e4d") : (MINIBOSSES[m.kind] ? MINIBOSSES[m.kind].color : "#ff9b42");
       c.fillRect(x0, y0, mwid * clamp(m.hp / m.maxHp, 0, 1), bh);
       if (vexBar && m.pShield > 0) {
         c.fillStyle = "#ff8fe0";
@@ -8550,6 +8827,20 @@ function drawAlly(c, a, tt) {
       c.fillText((m.label || "MINIBOSS") + vTag, x0 + 6, y0 + ly + 11);
       c.textAlign = "right"; c.fillStyle = "#ffd24c";
       c.fillText(vexBar && (m.vl || 1) >= 4 ? "⚷⚷ RIVAL BOUNTY" : "⚷ KEY DROP", x0 + mwid - 6, y0 + ly + 11);
+      c.textAlign = "center";
+    } else if (_hudMinis.length >= 2) {
+      const pair = _hudMinis.slice(0, 2);
+      const gap = 8, xStart = 14, eachW = (w - 28 - gap) / 2, y0 = 10, bh = 8;
+      pair.forEach((m, idx) => {
+        const x0 = xStart + idx * (eachW + gap);
+        const col = m.kind === "vex" ? "#ff2e4d" : (MINIBOSSES[m.kind] ? MINIBOSSES[m.kind].color : "#ff9b42");
+        c.fillStyle = "rgba(0,0,0,0.58)"; c.fillRect(x0, y0, eachW, bh);
+        c.fillStyle = col; c.fillRect(x0, y0, eachW * clamp(m.hp / m.maxHp, 0, 1), bh);
+        c.strokeStyle = "rgba(255,255,255,0.45)"; c.lineWidth = 1; c.strokeRect(x0, y0, eachW, bh);
+        c.fillStyle = "rgba(3,6,20,0.75)"; c.fillRect(x0, y0 + 10, eachW, 14);
+        c.font = "bold 9px sans-serif"; c.textAlign = "left"; c.fillStyle = col;
+        c.fillText((m.label || "MINIBOSS").slice(0, 18), x0 + 4, y0 + 20);
+      });
       c.textAlign = "center";
     }
     const wrapCanvasLines = (txt, maxW, maxLines) => {
@@ -8579,7 +8870,7 @@ function drawAlly(c, a, tt) {
     if (run2.radio && mode === "play") {
       const rd = run2.radio;
       const ra = clamp(rd.t / 0.45, 0, 1) * clamp((rd.max - rd.t) / 0.2, 0, 1);
-      const ry = (run2.boss && run2.boss.hp > 0) || (run2.mini && run2.mini.hp > 0) ? 46 : 10;
+      const ry = (run2.boss && run2.boss.hp > 0) || _hudMinis.length > 0 ? 46 : 10;
       c.save(); c.globalAlpha = ra;
       c.font = "11px sans-serif";
       const rLines = wrapCanvasLines(rd.text, w - 46, 2);
@@ -9036,6 +9327,24 @@ function drawAlly(c, a, tt) {
     for (const p of rows) { const row = h("div", "row stat"); row.appendChild(h("span", "", p[0])); row.appendChild(h("b", "", String(p[1]))); card.appendChild(row); }
     return card;
   }
+  function draftStatsPanel(r) {
+    const corePrimMul = (r.coreLv || 0) >= 1 ? 1.15 : 1;
+    const dmgMul = corePrimMul * (1 + 0.08 * tsum("fire", "fire2", "fire3") + 0.12 * (save.tech.apex_overdrive || 0)) * (1 + 0.1 * (r.dmgBoost || 0)) * (r.core === "glass" ? 1.4 : 1) * (1 + 0.05 * (r.overcharge || 0));
+    const grid = h("div", "stat-strip");
+    const add = (lbl, val, cls) => {
+      const cell = h("div", "stat-pill" + (cls ? " " + cls : ""));
+      cell.appendChild(h("span", "sp-l", lbl));
+      cell.appendChild(h("b", "sp-v", val));
+      grid.appendChild(cell);
+    };
+    add("CRIT", Math.round((r.crit || 0) * 100) + "%", "c-gold");
+    add("CRIT DMG", Math.round((r.critMul || 2) * 100) + "%", "c-gold");
+    add("FIRE RATE", rateMulOf(r).toFixed(2) + "×", "c-cyan");
+    add("DMG MULT", dmgMul.toFixed(2) + "×", "c-rose");
+    add("SPEED", Math.round((r.speed || 1) * 100) + "%", "c-mint");
+    add("SCRAP", scrapMul(r).toFixed(2) + "×", "c-violet");
+    return grid;
+  }
   function draftVitals(r) {
     const box = h("div", "vitals");
     const hullPct = r.maxHull > 0 ? Math.round(clamp(r.hull / r.maxHull, 0, 1) * 100) : 0;
@@ -9254,6 +9563,7 @@ function drawAlly(c, a, tt) {
       hd.appendChild(cur);
       inner.appendChild(hd);
       inner.appendChild(draftVitals(run));
+      inner.appendChild(draftStatsPanel(run));
       inner.appendChild(slotStrip(run, true));
       inner.appendChild(passiveList(run, true));
       const ic = inspectCard(run);
@@ -9324,13 +9634,60 @@ function drawAlly(c, a, tt) {
       inner.appendChild(shop);
       ui.appendChild(o);
     }
+    if (mode === "victory_choice" && run) {
+      const { o, inner } = overlay("panel center victory-screen");
+      const vhd = h("div", "row base");
+      vhd.appendChild(h("div", "h1 gold-title", "★ SECTOR CLEARED"));
+      vhd.appendChild(makeTrackPill());
+      inner.appendChild(vhd);
+      inner.appendChild(h("p", "sub", "Gravity Leviathan defeated · Wave 20 Victory achieved!"));
+      const vc = h("div", "card victory-card");
+      [
+        ["Ship", SHIPS[run.ship] ? SHIPS[run.ship].name : run.ship],
+        ["Current Score", Math.floor(run.score).toLocaleString("en-US")],
+        ["Bosses Defeated", String(run.st.bossesDefeated || 5)],
+        ["Banked Salvage", "◆ " + run.scrap + "  ·  ⚷ " + (run.dataKeys || 0) + (coresDiscovered(save, run) ? "  ·  ✦ " + (run.starCores || 0) : "")]
+      ].forEach((p) => {
+        const row = h("div", "row stat"); row.appendChild(h("span", "", p[0])); row.appendChild(h("b", "", p[1])); vc.appendChild(row);
+      });
+      inner.appendChild(vc);
+      inner.appendChild(h("p", "tiny mt", "Extract now to lock in your Sector Victory, or push into Endless Overdrive — an escalating survival arena that stacks bonus score onto your Victory until the swarm outscales you."));
+      const vActs = h("div", "stack mt");
+      vActs.appendChild(button("★ Extract & Claim Victory", "primary victory-btn", () => {
+        run.sectorVictory = true;
+        run.victoryChosen = true;
+        endRun(run);
+      }));
+      vActs.appendChild(button("⚡ Enter Endless Overdrive", "overdrive-btn", () => startOverdrive(run)));
+      inner.appendChild(vActs);
+      ui.appendChild(o);
+    }
     if (mode === "over") {
       const { o, inner } = overlay("panel center over-screen");
       const ohd = h("div", "row base");
-      ohd.appendChild(h("div", "h1", "Mission Debrief"));
+      const isVic = result.outcome === "victory" || result.outcome === "overdrive";
+      const overTitle = result.outcome === "overdrive"
+        ? "★ VICTORY · OD " + fmtMMSS(result.odTime)
+        : result.outcome === "victory"
+          ? "★ SECTOR VICTORY"
+          : "Mission Debrief";
+      ohd.appendChild(h("div", "h1" + (isVic ? " gold-title" : ""), overTitle));
       ohd.appendChild(makeTrackPill());
       inner.appendChild(ohd);
       inner.appendChild(h("p", "sub diffdone", "Difficulty: " + DIFFS[result.diff || "standard"].name + (result.threatLv > 0 ? " · Threat " + result.threatLv + " (+" + (result.threatLv * 20) + "% ◆)" : "") + " · Wave " + result.wave + (result.best ? " · ★ NEW BEST" : "")));
+      if (result.outcome === "overdrive") {
+        const odCard = h("div", "card debrief-card od-debrief");
+        odCard.appendChild(h("div", "debrief-hd gold", "⚡ Endless Overdrive Summary"));
+        [
+          ["Time Survived", fmtMMSS(result.odTime)],
+          ["Overdrive Kills", String(result.odKills || 0)],
+          ["Peak Threat Scale", "×" + (result.odThreat || 1).toFixed(2)],
+          ["Overdrive Bonus Score", "+" + (result.odBonus || 0).toLocaleString("en-US")]
+        ].forEach((p) => {
+          const row = h("div", "row stat"); row.appendChild(h("span", "", p[0])); row.appendChild(h("b", "", p[1])); odCard.appendChild(row);
+        });
+        inner.appendChild(odCard);
+      }
 
       if (result.unlockedShips && result.unlockedShips.length > 0) {
         const uCard = h("div", "card debrief-card unlock-card");
@@ -9411,6 +9768,7 @@ function drawAlly(c, a, tt) {
       bank.appendChild(h("div", "tiny", na > 0 ? na + " Tech Tree upgrade" + (na === 1 ? "" : "s") + " ready to buy" : "Earn more scrap & keys for the Tech Tree"));
       inner.appendChild(bank);
       inner.appendChild(techButton(false));
+      inner.appendChild(button("📜 Play History", "histbtn", () => { historyBack = "over"; setMode("history"); }));
       inner.appendChild(button("Hangar", "", () => setMode("hangar")));
       ui.appendChild(o);
     }
@@ -9669,6 +10027,7 @@ function drawAlly(c, a, tt) {
       const achDone = ACHIEVEMENTS.filter((a) => save.achievements && save.achievements[a.id]).length;
       acts.appendChild(button("🏆 Achievements (" + achDone + "/" + ACHIEVEMENTS.length + ")", "achbtn", () => setMode("ach")));
       acts.appendChild(button("📊 Career Stats", "careerbtn", () => { statsBack = "hangar"; setMode("stats"); }));
+      acts.appendChild(button("📜 Play History", "histbtn", () => { historyBack = "hangar"; setMode("history"); }));
       if (save.refundNotice && (save.refundNotice.scrap > 0 || save.refundNotice.keys > 0)) {
         const rn = h("div", "card refund");
         rn.appendChild(h("div", "cardtitle", "Tech Tree expanded in v0.6"));
@@ -9742,6 +10101,95 @@ function drawAlly(c, a, tt) {
       }
       inner.appendChild(list);
       inner.appendChild(button("Back to Hangar", "primary mt", () => setMode("hangar")));
+      ui.appendChild(o);
+    }
+    if (mode === "history") {
+      const { o, inner } = overlay("stats-screen history-screen");
+      const back = () => setMode(historyBack || "hangar");
+      const head = h("div", "row top");
+      head.appendChild(h("div", "h1", "Play History"));
+      const hr = h("div", "row tiny-gap");
+      hr.appendChild(makeTrackPill());
+      hr.appendChild(button("Back", "small", back));
+      head.appendChild(hr);
+      inner.appendChild(head);
+      const list = loadHistory();
+      const victories = list.filter((x) => x.outcome === "victory" || x.outcome === "overdrive").length;
+      const bestSc = list.reduce((m, x) => Math.max(m, x.score || 0), 0);
+      const bestOd = list.reduce((m, x) => Math.max(m, x.odTime || 0), 0);
+      const sum = h("div", "stat-strip hist-summary");
+      const addS = (lbl, val, cls) => {
+        const cell = h("div", "stat-pill " + cls);
+        cell.appendChild(h("span", "sp-l", lbl));
+        cell.appendChild(h("b", "sp-v", val));
+        sum.appendChild(cell);
+      };
+      addS("RUNS", String(list.length), "c-cyan");
+      addS("VICTORIES", String(victories), "c-gold");
+      addS("BEST SCORE", bestSc ? bestSc.toLocaleString("en-US") : "—", "c-mint");
+      addS("BEST OD", bestOd > 0 ? fmtMMSS(bestOd) : "—", "c-violet");
+      inner.appendChild(sum);
+      if (!list.length) {
+        inner.appendChild(h("div", "card hist-empty", "No completed runs recorded yet. Finish a run to see your ship, loadout, and combat breakdown here."));
+      } else {
+        const stack = h("div", "stack small-gap hist-list");
+        list.forEach((rec, idx) => {
+          const infoKey = "hist:" + idx;
+          const card = h("div", "card hist-card outcome-" + (rec.outcome || "defeat"));
+          const top = h("div", "row base");
+          const left = h("div", "hist-left");
+          const sName = (SHIPS[rec.ship] && SHIPS[rec.ship].name) || rec.ship || "Ship";
+          left.appendChild(h("span", "hist-ship", sName));
+          const badgeTxt = rec.outcome === "overdrive"
+            ? "★ OD " + fmtMMSS(rec.odTime)
+            : rec.outcome === "victory"
+              ? "★ VICTORY"
+              : "WAVE " + (rec.wave || 1);
+          left.appendChild(h("span", "hist-badge b-" + (rec.outcome || "defeat"), badgeTxt));
+          top.appendChild(left);
+          const right = h("div", "pick-top-r");
+          right.appendChild(h("b", "hist-score", (rec.score || 0).toLocaleString("en-US")));
+          right.appendChild(makeInfoBtn(infoKey));
+          top.appendChild(right);
+          card.appendChild(top);
+          const dtStr = rec.ts ? new Date(rec.ts).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+          const metaLine = dtStr + (rec.diff && rec.diff !== "standard" ? " · " + (DIFFS[rec.diff] ? DIFFS[rec.diff].name : rec.diff) : "") + (rec.threatLv > 0 ? " · T" + rec.threatLv : "") + (rec.version ? " · " + rec.version : "");
+          card.appendChild(h("div", "tiny hist-meta", metaLine));
+          const pills = h("div", "hist-pills");
+          if (rec.primary && rec.primary.id) {
+            const pn = (PRIMARIES[rec.primary.id] && PRIMARIES[rec.primary.id].name) || rec.primary.id;
+            pills.appendChild(h("span", "hpill hp-prim", pn + " Lv." + (rec.primary.lv || 1)));
+          }
+          for (const a of (rec.aux || [])) {
+            const an = (WEAPONS[a.id] && WEAPONS[a.id].name.replace("Homing ", "").replace("Orbital ", "").replace("EMP / ", "")) || a.id;
+            pills.appendChild(h("span", "hpill hp-aux", an + " Lv." + (a.lv || 1)));
+          }
+          if (rec.core && CORES[rec.core]) {
+            pills.appendChild(h("span", "hpill hp-core", CORES[rec.core].name.replace(" Core", "")));
+          }
+          card.appendChild(pills);
+          if (expandedInfoKey === infoKey) {
+            const dr = h("div", "info-drawer hist-drawer");
+            const rows = [
+              ["Kills", String(rec.kills || 0)],
+              ["Bosses / Mini / Vex", (rec.bosses || 0) + " / " + (rec.minibosses || 0) + " / " + (rec.vex || 0)],
+              ["Damage Dealt", (rec.damageDealt || 0).toLocaleString("en-US")],
+              ["Scrap Earned", "◆ " + (rec.scrapEarned || 0)],
+              ["Duration", fmtMMSS(rec.duration || 0)]
+            ];
+            if (rec.outcome === "overdrive") {
+              rows.push(["OD Kills / Bonus", (rec.odKills || 0) + " · +" + (rec.odBonus || 0).toLocaleString("en-US")]);
+            }
+            for (const r2 of rows) {
+              const rr = h("div", "row stat"); rr.appendChild(h("span", "", r2[0])); rr.appendChild(h("b", "", r2[1])); dr.appendChild(rr);
+            }
+            card.appendChild(dr);
+          }
+          stack.appendChild(card);
+        });
+        inner.appendChild(stack);
+      }
+      inner.appendChild(button("Back", "primary mt", back));
       ui.appendChild(o);
     }
     if (mode === "stats") {
