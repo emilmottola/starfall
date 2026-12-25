@@ -8,15 +8,15 @@ const ui = document.getElementById('ui');
 const hudBtns = document.getElementById('hudbtns');
 let stars = [];
 let run = null;
-const VERSION = 'v0.27';
+const VERSION = 'v0.28';
 let hudBtnsBottom = 56;
 const WEAPON_LV_PALETTES = [
   null,
-  { main: "#facc15", core: "#fef9c3", outer: "rgba(250,204,21,0.30)", spark: "#fde047" },   // Lv.1 Warm Yellow
-  { main: "#34d399", core: "#ecfdf5", outer: "rgba(52,211,153,0.30)", spark: "#6ee7b7" },   // Lv.2 Mint Green
-  { main: "#2dd4bf", core: "#f0fdfa", outer: "rgba(45,212,191,0.32)", spark: "#5eead4" },   // Lv.3 Bright Teal
-  { main: "#38bdf8", core: "#e0f2fe", outer: "rgba(56,189,248,0.32)", spark: "#7dd3fc" },   // Lv.4 Sky Blue
-  { main: "#3b82f6", core: "#e0f2fe", outer: "rgba(59,130,246,0.36)", spark: "#93c5fd" }    // Lv.5 Electric Sapphire
+  { main: "#6ee7b7", core: "#d1fae5", outer: "rgba(110,231,183,0.22)", spark: "#a7f3d0" },   // Lv.1 Soft Mint
+  { main: "#2dd4bf", core: "#ccfbf1", outer: "rgba(45,212,191,0.24)", spark: "#5eead4" },   // Lv.2 Bright Seafoam
+  { main: "#22d3ee", core: "#cffafe", outer: "rgba(34,211,238,0.26)", spark: "#67e8f9" },   // Lv.3 Crisp Cyan
+  { main: "#38bdf8", core: "#e0f2fe", outer: "rgba(56,189,248,0.28)", spark: "#7dd3fc" },   // Lv.4 Sky / Azure Blue
+  { main: "#60a5fa", core: "#eff6ff", outer: "rgba(96,165,250,0.30)", spark: "#93c5fd" }    // Lv.5 Electric Cobalt
 ];
 const weaponLevelPalette = (lv) => WEAPON_LV_PALETTES[clamp(Math.floor(lv || 1), 1, 5)];
 const SECTOR_WAVES = 4;
@@ -5247,7 +5247,7 @@ function drawAlly(c, a, tt) {
               if (r.crit) {
                 ibObj.crit = true;
                 run2.beamCritT = 0.18;
-                burst(run2, bx, e.y, "#ffe875", 4, 130, 0.2, 2.8);
+                burst(run2, bx, e.y, "#e0f2fe", 4, 130, 0.2, 2.8);
                 triggerHitMods(run2, e, e.x, e.y, r.d, true, false);
               }
               if (run2.sig === "ricochet") {
@@ -5265,7 +5265,7 @@ function drawAlly(c, a, tt) {
                   seen.push(nb);
                   damageEnemy(run2, nb, r.d * 0.58, r.crit, false, undefined, false);
                   run2.ricochetBeams.push({ x0: from.x, y0: from.y, x1: nb.x, y1: nb.y, crit: r.crit, t: 0.16, maxT: 0.16 });
-                  if (run2.parts.length < 80) run2.parts.push({ x: nb.x, y: nb.y, vx: rnd(-60, 60), vy: rnd(-60, 60), life: 0.16, max: 0.16, size: 2.5, color: r.crit ? "#ffe875" : "#8ff6ff", kind: "dot" });
+                  if (run2.parts.length < 80) run2.parts.push({ x: nb.x, y: nb.y, vx: rnd(-60, 60), vy: rnd(-60, 60), life: 0.16, max: 0.16, size: 2.5, color: r.crit ? "#e0f2fe" : "#8ff6ff", kind: "dot" });
                   from = { x: nb.x, y: nb.y };
                 }
               }
@@ -5572,7 +5572,7 @@ function drawAlly(c, a, tt) {
             if (e.kind === "asteroid") {
               e.bladeCd = 0.11;
               damageEnemy(run2, e, bDmg, false, false, 3, true);
-              burst(run2, bx, by, "#ffd27a", 5, 130, 0.22, 2.6);
+              burst(run2, bx, by, "#7dd3fc", 5, 130, 0.22, 2.6);
               continue;
             }
             e.bladeCd = 0.17;
@@ -5593,8 +5593,8 @@ function drawAlly(c, a, tt) {
                 run2.arcs.push({ pts: [e.x, e.y, nb.x, nb.y], t: 0.13 });
               }
             }
-            burst(run2, bx, by, comboId === "blades+cryo" ? "#9ef6ff" : "#ff7ad9", 5, 145, 0.22, 2.8);
-            if (run2.parts.length < 80) run2.parts.push({ x: bx, y: by, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 20, color: comboId === "blades+cryo" ? "#9ef6ff" : "#ff9ce6", kind: "ring" });
+            burst(run2, bx, by, comboId === "blades+cryo" ? "#9ef6ff" : "#a5b4fc", 5, 145, 0.22, 2.8);
+            if (run2.parts.length < 80) run2.parts.push({ x: bx, y: by, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 20, color: comboId === "blades+cryo" ? "#9ef6ff" : "#a5b4fc", kind: "ring" });
             if ((run2.bladeSfxCd || 0) <= 0) { run2.bladeSfxCd = 0.09; sfx("sawtooth", 920, 420, 0.045, 0.024); }
           }
         }
@@ -6691,9 +6691,9 @@ function drawAlly(c, a, tt) {
             const aoeLv = s.primary === "cannon" ? ((save.tech.aoe || 0) + (run2.pas.aoe || 0)) : 0;
             const effRad = s.splash + aoeLv * 12;
             const effFrac = (s.splashFrac || 0.35) + aoeLv * 0.12;
-            const sCol = s.primary === "cannon" ? weaponLevelPalette(s.plv || 1).main : "#ff9b42";
+            const sCol = s.primary === "cannon" ? weaponLevelPalette(s.plv || 1).main : "#67e8f9";
             run2.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.26, max: 0.26, size: effRad, color: sCol, kind: "ring" });
-            if (aoeLv > 0) run2.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.20, max: 0.20, size: effRad * 0.68, color: "#ff9b42", kind: "ring" });
+            if (aoeLv > 0) run2.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.20, max: 0.20, size: effRad * 0.68, color: "#67e8f9", kind: "ring" });
             if (s.primary === "cannon") { run2.shake = Math.max(run2.shake, aoeLv > 0 ? 2.2 : 1.5); burst(run2, s.x, s.y, sCol, aoeLv > 0 ? 9 : 6, 145, 0.26, 3.4); }
             for (const o of run2.enemies) if (o !== e && isTargetable(o) && dist2(s.x, s.y, o.x, o.y) < (effRad + o.r) * (effRad + o.r)) damageEnemy(run2, o, s.dmg * effFrac, false, false, s.primary === "cannon" && o.kind === "asteroid" ? 3 : undefined);
           }
@@ -6741,7 +6741,7 @@ function drawAlly(c, a, tt) {
       m.trail -= dt;
       if (m.trail <= 0 && run2.parts.length < 80) {
         m.trail = m.storm ? 0.020 : 0.026;
-        run2.parts.push({ x: m.x, y: m.y, vx: rnd(-14, 14), vy: rnd(8, 28), life: 0.30, max: 0.30, size: m.storm ? 3.2 : 2.5, color: m.storm ? (Math.random() < 0.5 ? "#38e8ff" : "#e0faff") : (Math.random() < 0.5 ? "#fef9c3" : "#fbbf24"), kind: "dot" });
+        run2.parts.push({ x: m.x, y: m.y, vx: rnd(-14, 14), vy: rnd(8, 28), life: 0.30, max: 0.30, size: m.storm ? 3.2 : 2.5, color: m.storm ? (Math.random() < 0.5 ? "#38e8ff" : "#e0faff") : (Math.random() < 0.5 ? "#e0f2fe" : "#7dd3fc"), kind: "dot" });
       }
       for (const e of run2.enemies) {
         if (!isTargetable(e)) continue;
@@ -7170,7 +7170,7 @@ function drawAlly(c, a, tt) {
       if (active) {
         c.fillStyle = gp.tesla ? "rgba(14,116,144,0.16)" : gp.vortexShred ? "rgba(157,23,77,0.15)" : "rgba(88,28,135,0.16)";
         c.beginPath(); c.arc(0, 0, gp.rad, 0, TAU); c.fill();
-        c.strokeStyle = gp.tesla ? "rgba(56,232,255,0.68)" : gp.vortexShred ? "rgba(255,105,195,0.68)" : "rgba(192,132,252,0.64)"; c.lineWidth = 2.4;
+        c.strokeStyle = gp.tesla ? "rgba(56,232,255,0.68)" : gp.vortexShred ? "rgba(165,180,252,0.68)" : "rgba(192,132,252,0.64)"; c.lineWidth = 2.4;
         c.setLineDash([12, 7]);
         c.beginPath(); c.arc(0, 0, gp.rad, -gp.t * 2.3, -gp.t * 2.3 + TAU); c.stroke();
         c.strokeStyle = gp.tesla ? "rgba(165,243,252,0.56)" : "rgba(129,140,248,0.58)"; c.lineWidth = 1.9;
@@ -7272,20 +7272,22 @@ function drawAlly(c, a, tt) {
         // Toned-down outer halo (~0.24 alpha) + crisp sleek core so enemy bullets read effortlessly over beam
         c.strokeStyle = pal.outer; c.lineWidth = ib.w + (ib.apex ? 8 : 5); c.lineCap = "round";
         c.beginPath(); c.moveTo(ib.x, ib.y0); c.lineTo(ib.x, ib.y1); c.stroke();
-        c.globalAlpha = 0.72;
+        c.globalAlpha = 0.42;
         c.strokeStyle = pal.main; c.lineWidth = ib.w * 0.56;
         c.beginPath(); c.moveTo(ib.x, ib.y0); c.lineTo(ib.x, ib.y1); c.stroke();
-        c.globalAlpha = 0.88;
+        c.globalAlpha = 0.58;
         c.strokeStyle = pal.core; c.lineWidth = Math.max(1.8, ib.w * 0.22);
         c.beginPath(); c.moveTo(ib.x, ib.y0); c.lineTo(ib.x, ib.y1); c.stroke();
         c.globalAlpha = 1;
         if (ib.hit) {
-          c.fillStyle = isCrit ? "#ffe875" : pal.main;
+          c.globalAlpha = 0.56;
+          c.fillStyle = isCrit ? "#e0f2fe" : pal.main;
           c.beginPath(); c.arc(ib.x, ib.y1, ib.w * (isCrit ? 0.82 : 0.62) + Math.sin(tt * 40) * 1.5, 0, TAU); c.fill();
           c.fillStyle = "#ffffff";
           c.beginPath(); c.arc(ib.x, ib.y1, ib.w * (isCrit ? 0.42 : 0.28), 0, TAU); c.fill();
+          c.globalAlpha = 1;
           if (isCrit) {
-            c.strokeStyle = "#fff6b3"; c.lineWidth = 2;
+            c.strokeStyle = "#e0f2fe"; c.lineWidth = 2;
             const gr = ib.w * 1.05;
             c.beginPath();
             c.moveTo(ib.x - gr, ib.y1); c.lineTo(ib.x + gr, ib.y1);
@@ -7297,15 +7299,15 @@ function drawAlly(c, a, tt) {
       for (const rb of run2.ricochetBeams || []) {
         const ra = clamp(rb.t / (rb.maxT || 0.16), 0, 1);
         const pal = weaponLevelPalette(effPrimaryLv(run2));
-        c.globalAlpha = ra * 0.72;
-        c.strokeStyle = rb.crit ? "#ffe875" : pal.main;
+        c.globalAlpha = ra * 0.44;
+        c.strokeStyle = rb.crit ? "#38bdf8" : pal.main;
         c.lineWidth = rb.crit ? 5.5 : 4; c.lineCap = "round";
         c.beginPath(); c.moveTo(rb.x0, rb.y0); c.lineTo(rb.x1, rb.y1); c.stroke();
-        c.globalAlpha = ra;
-        c.strokeStyle = rb.crit ? "#fffbe0" : pal.core;
+        c.globalAlpha = ra * 0.58;
+        c.strokeStyle = rb.crit ? "#e0f2fe" : pal.core;
         c.lineWidth = 1.8;
         c.beginPath(); c.moveTo(rb.x0, rb.y0); c.lineTo(rb.x1, rb.y1); c.stroke();
-        c.fillStyle = rb.crit ? "#ffe875" : pal.spark;
+        c.fillStyle = rb.crit ? "#e0f2fe" : pal.spark;
         poly(c, [rb.x1, rb.y1 - 5, rb.x1 + 5, rb.y1, rb.x1, rb.y1 + 5, rb.x1 - 5, rb.y1]);
         c.fill();
         c.globalAlpha = 1;
@@ -7320,20 +7322,20 @@ function drawAlly(c, a, tt) {
       const headY = y0 * (1 - Math.min(1, p * 2.4));
       if (p < 0.35) {
         const mf = 1 - p / 0.35;
-        c.globalAlpha = 0.78 * mf;
+        c.globalAlpha = 0.44 * mf;
         c.fillStyle = pal.main;
         poly(c, [b.x, y0 - 22 * mf, b.x + 11 * mf, y0 + 4, b.x, y0 - 4, b.x - 11 * mf, y0 + 4]);
         c.fill();
         c.globalAlpha = 1;
       }
-      c.globalAlpha = 0.45 * a;
+      c.globalAlpha = 0.30 * a;
       c.strokeStyle = pal.main;
       c.lineWidth = Math.max(2, b.w * 0.22);
       c.setLineDash([12, 10]);
       c.beginPath(); c.moveTo(b.x, y0); c.lineTo(b.x, headY); c.stroke();
       c.setLineDash([]);
       const hw = Math.max(10, b.w * 0.54);
-      c.globalAlpha = 0.82 * a;
+      c.globalAlpha = 0.46 * a;
       c.strokeStyle = pal.spark;
       c.lineWidth = 1.8;
       c.beginPath();
@@ -7348,7 +7350,7 @@ function drawAlly(c, a, tt) {
       c.stroke();
       if (headY > -40) {
         const sw = Math.max(4.5, b.w * 0.21);
-        c.globalAlpha = Math.min(0.95, a * 1.35);
+        c.globalAlpha = Math.min(0.56, a * 1.35);
         c.fillStyle = pal.main;
         poly(c, [b.x, headY - 22, b.x + sw, headY + 10, b.x + sw * 0.55, headY + 44, b.x - sw * 0.55, headY + 44, b.x - sw, headY + 10]);
         c.fill();
@@ -7434,7 +7436,7 @@ function drawAlly(c, a, tt) {
         c.fill();
       }
     }
-    // Aux: Plasma Blades — fiery hot-magenta/rose crescent slash arcs with trailing motion smears
+    // Aux: Plasma Blades — cool violet-blue crescent slash arcs with trailing motion smears (v0.28)
     if (auxLv(run2, "blades") > 0 && !run2.dying && !run2.clearPhase) {
       const bl = auxLv(run2, "blades");
       const count = bl + 1;
@@ -7443,22 +7445,24 @@ function drawAlly(c, a, tt) {
         const a = (run2.bladeAng || 0) + (i * TAU) / count;
         const bx = run2.px + Math.cos(a) * rad;
         const by = run2.py + Math.sin(a) * rad;
-        c.strokeStyle = "rgba(244,63,94,0.40)";
+        c.strokeStyle = "rgba(99,102,241,0.40)";
         c.lineWidth = 11;
         c.lineCap = "round";
         c.beginPath(); c.arc(run2.px, run2.py, rad, a - 0.72, a); c.stroke();
-        c.strokeStyle = "rgba(255,155,230,0.82)";
+        c.strokeStyle = "rgba(165,180,252,0.82)";
         c.lineWidth = 3.6;
         c.beginPath(); c.arc(run2.px, run2.py, rad, a - 0.44, a); c.stroke();
         c.save(); c.translate(bx, by); c.rotate(a + Math.PI / 2);
-        c.fillStyle = "rgba(255,59,154,0.38)"; c.beginPath(); c.arc(0, 0, 19, 0, TAU); c.fill();
-        c.fillStyle = "#ff3b9a"; c.strokeStyle = "#ffffff"; c.lineWidth = 1.6;
+        c.fillStyle = "rgba(129,140,248,0.38)"; c.beginPath(); c.arc(0, 0, 19, 0, TAU); c.fill();
+        c.fillStyle = "#818cf8"; c.strokeStyle = "#e0f2fe"; c.lineWidth = 1.6;
         poly(c, [0, -17, 7.5, -5, 16, 0, 6.5, 6.5, 0, 16, -6.5, 6.5, -16, 0, -7.5, -5]); c.fill(); c.stroke();
         c.restore();
       }
     }
-    // Player Bullets (v0.27: Lv.1 Yellow -> Lv.2 Mint -> Lv.3 Teal -> Lv.4 Sky -> Lv.5 Sapphire)
+    // Player Bullets (v0.28: ghosted ~0.42 alpha, cool-only Lv.1 Mint -> Lv.5 Cobalt so enemy bolts pop)
+    const PS_BODY = 0.42, PS_CORE = 0.56;
     for (const s of run2.pshots) {
+      c.globalAlpha = PS_BODY;
       const m = Math.hypot(s.vx, s.vy) || 1;
       const ux = s.vx / m, uy = s.vy / m;
       const ang = Math.atan2(s.vy, s.vx) + Math.PI / 2;
@@ -7474,6 +7478,7 @@ function drawAlly(c, a, tt) {
         c.beginPath();
         c.moveTo(0, -hr * 1.25); c.lineTo(hr * 0.9, 0); c.lineTo(0, hr * 0.95); c.lineTo(-hr * 0.9, 0);
         c.closePath(); c.fill();
+        c.globalAlpha = PS_CORE;
         c.fillStyle = s.crit ? "#ffffff" : pal.core;
         c.beginPath(); c.arc(0, -hr * 0.15, hr * (s.crit ? 0.52 : 0.40), 0, TAU); c.fill();
         c.restore();
@@ -7482,6 +7487,7 @@ function drawAlly(c, a, tt) {
         c.lineWidth = 3.0;
         c.lineCap = "round";
         c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - ux * 11, s.y - uy * 11); c.stroke();
+        c.globalAlpha = PS_CORE;
         c.fillStyle = "#f0f9ff";
         c.beginPath(); c.arc(s.x, s.y, 1.9, 0, TAU); c.fill();
       } else if (s.primary === "cannon") {
@@ -7494,6 +7500,7 @@ function drawAlly(c, a, tt) {
         c.beginPath(); c.arc(s.x, s.y, s.r * 1.28, 0, TAU); c.fill();
         c.fillStyle = pal.main;
         c.beginPath(); c.arc(s.x, s.y, s.r * 0.94, 0, TAU); c.fill();
+        c.globalAlpha = PS_CORE;
         c.fillStyle = s.crit ? "#ffffff" : pal.core;
         c.beginPath(); c.arc(s.x, s.y - 1.5, s.r * (s.crit ? 0.56 : 0.45), 0, TAU); c.fill();
       } else if (s.primary === "spray") {
@@ -7501,17 +7508,16 @@ function drawAlly(c, a, tt) {
         const lf = clamp((s.life === undefined ? 1 : s.life) / (s.maxLife || 0.62), 0, 1);
         const fade = Math.min(1, lf * 2.2);
         const sc = 0.45 + 0.55 * lf;
-        c.globalAlpha = 0.8 * fade;
+        c.globalAlpha = PS_BODY * fade;
         c.strokeStyle = pal.outer;
         c.lineWidth = s.r * 1.6 * sc;
         c.lineCap = "round";
         c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - ux * 9 * sc, s.y - uy * 9 * sc); c.stroke();
         c.fillStyle = pal.main;
         c.beginPath(); c.arc(s.x, s.y, s.r * 1.05 * sc, 0, TAU); c.fill();
-        c.globalAlpha = fade;
+        c.globalAlpha = PS_CORE * fade;
         c.fillStyle = s.crit ? "#ffffff" : pal.core;
         c.beginPath(); c.arc(s.x, s.y, s.r * 0.5 * sc, 0, TAU); c.fill();
-        c.globalAlpha = 1;
       } else if (s.primary === "twin") {
         const pal = weaponLevelPalette(s.plv || 1);
         c.strokeStyle = pal.outer;
@@ -7524,40 +7530,44 @@ function drawAlly(c, a, tt) {
         c.beginPath();
         c.moveTo(0, -len * 0.6); c.lineTo(w, len * 0.35); c.lineTo(0, len * 0.15); c.lineTo(-w, len * 0.35);
         c.closePath(); c.fill();
+        c.globalAlpha = PS_CORE;
         c.fillStyle = s.crit ? "#ffffff" : pal.core;
         c.fillRect(-w * 0.38, -len * 0.42, w * 0.76, len * 0.58);
         c.restore();
       } else {
-        c.strokeStyle = s.gold ? "rgba(255,215,100,0.52)" : "rgba(56,189,248,0.52)";
+        // Ricochet / overdrive / aux / shrapnel / Kestrel shots: cool ice-cyan (was warm gold)
+        c.strokeStyle = s.gold ? "rgba(56,189,248,0.34)" : "rgba(56,189,248,0.52)";
         c.lineWidth = s.r * 1.35;
         c.lineCap = "round";
         c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - ux * 13, s.y - uy * 13); c.stroke();
-        c.fillStyle = s.gold ? "#fef08a" : "#7dd3fc";
+        c.fillStyle = s.gold ? "#a5f3fc" : "#7dd3fc";
         c.beginPath(); c.arc(s.x, s.y, s.r * 0.9, 0, TAU); c.fill();
       }
     }
-    // Aux: Homing Micro-Missiles — sleek warhead dart with warm-white/gold thruster flame
+    c.globalAlpha = 1;
+    // Aux: Homing Micro-Missiles — sleek ice-cyan / steel-blue dart, ghosted (v0.28)
     for (const m of run2.missiles) {
       c.save();
+      c.globalAlpha = 0.5;
       c.translate(m.x, m.y);
       c.rotate(Math.atan2(m.vy, m.vx) + Math.PI / 2);
-      c.fillStyle = "rgba(255,107,53,0.45)";
+      c.fillStyle = "rgba(56,189,248,0.32)";
       poly(c, [0, 3, 4.5, 15, 0, 11, -4.5, 15]);
       c.fill();
-      c.fillStyle = "#f59e0b";
+      c.fillStyle = "#38bdf8";
       poly(c, [0, -4, 5.2, 4.5, 0, 2.5, -5.2, 4.5]);
       c.fill();
-      c.fillStyle = "#fef9c3";
+      c.fillStyle = "#e0f2fe";
       poly(c, [0, -8.5, 2.4, 2.5, -2.4, 2.5]);
       c.fill();
       c.fillStyle = "#ffffff";
       c.fillRect(-1.1, 2.5, 2.2, 4.2);
       c.restore();
     }
-    // Weapon impact particles & rings (kept below enemies & enemy bullets for crisp readability)
+    // Weapon impact particles & rings (kept below enemies & enemy bullets for crisp readability; v0.28 subtler)
     for (const p of run2.parts) {
       const k = p.life / p.max;
-      c.globalAlpha = clamp(k, 0, 1);
+      c.globalAlpha = clamp(k, 0, 1) * 0.58;
       if (p.kind === "ring") {
         c.strokeStyle = p.color;
         c.lineWidth = 3 * k + 0.5;
@@ -8028,9 +8038,11 @@ function drawAlly(c, a, tt) {
     }
     for (const db of run2.deathBursts) {
       const k = clamp(db.t / db.dur, 0, 1);
+      c.fillStyle = "rgba(12,4,20,0.88)"; c.beginPath(); c.arc(db.x, db.y, 7 * (1 - k * 0.5) + 2.2, 0, TAU); c.fill();
       c.strokeStyle = "rgba(255,95,55," + (0.95 - k * 0.35).toFixed(2) + ")"; c.lineWidth = 3;
       c.beginPath(); c.arc(db.x, db.y, 12 + k * 34, 0, TAU); c.stroke();
-      c.fillStyle = "#fff2cc"; c.beginPath(); c.arc(db.x, db.y, 7 * (1 - k * 0.5), 0, TAU); c.fill();
+      c.fillStyle = "#ff5533"; c.beginPath(); c.arc(db.x, db.y, 7 * (1 - k * 0.5), 0, TAU); c.fill();
+      c.fillStyle = "#ffffff"; c.beginPath(); c.arc(db.x, db.y, 7 * (1 - k * 0.5) * 0.48, 0, TAU); c.fill();
     }
     for (const rb of run2.rotBeams) {
       const b = run2.boss;
@@ -8075,24 +8087,28 @@ function drawAlly(c, a, tt) {
         c.beginPath(); c.arc(bx, by, 10 + Math.sin(tt * 28) * 2.5, 0, TAU); c.fill();
       }
     }
+    // v0.28 Oreo contrast: dark outer rim -> vivid hot body -> pure-white core (100% opaque)
+    c.globalAlpha = 1;
     for (const em of run2.emissiles) {
       c.save(); c.translate(em.x, em.y); c.rotate(Math.atan2(em.vy, em.vx) + Math.PI / 2);
-      c.fillStyle = "#ff5d73"; poly(c, [0, -8, 4, 5, -4, 5]); c.fill();
-      c.fillStyle = "#ffd23f"; c.fillRect(-2, 5, 4, 4);
+      c.fillStyle = "rgba(12,4,20,0.88)"; poly(c, [0, -10.4, 6, 7, -6, 7]); c.fill();
+      c.fillStyle = "#ff3b6b"; poly(c, [0, -8, 4, 5, -4, 5]); c.fill();
+      c.fillStyle = "#ffffff"; poly(c, [0, -5.2, 1.9, 2.6, -1.9, 2.6]); c.fill();
+      c.fillStyle = "#ff5533"; c.fillRect(-2, 5, 4, 3.4);
       c.restore();
     }
     for (const s of run2.eshots) {
+      c.fillStyle = "rgba(12,4,20,0.88)";
+      c.beginPath(); c.arc(s.x, s.y, s.r + 2.0, 0, TAU); c.fill();
       if (s._gravSlow) {
-        c.strokeStyle = "rgba(192,132,252,0.85)";
+        c.strokeStyle = "rgba(192,132,252,0.95)";
         c.lineWidth = 1.6;
-        c.beginPath(); c.arc(s.x, s.y, s.r * 2.15, 0, TAU); c.stroke();
+        c.beginPath(); c.arc(s.x, s.y, s.r + 3.2, 0, TAU); c.stroke();
       }
-      c.fillStyle = s._gravSlow ? "rgba(192,132,252,0.42)" : "rgba(255,70,110,0.38)";
-      c.beginPath(); c.arc(s.x, s.y, s.r * 1.9, 0, TAU); c.fill();
-      c.fillStyle = "#ff4f7b";
+      c.fillStyle = s.needle ? "#ff44cc" : s.r >= 6 ? "#ff5533" : "#ff3b6b";
       c.beginPath(); c.arc(s.x, s.y, s.r, 0, TAU); c.fill();
-      c.fillStyle = "#ffe3ec";
-      c.beginPath(); c.arc(s.x, s.y, s.r * 0.48, 0, TAU); c.fill();
+      c.fillStyle = "#ffffff";
+      c.beginPath(); c.arc(s.x, s.y, s.r * 0.46, 0, TAU); c.fill();
     }
     c.globalAlpha = 1;
     c.textAlign = "center";

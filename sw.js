@@ -1,5 +1,5 @@
 // Starfall service worker: network-first, cache fallback for offline play.
-const CACHE = "starfall-v027";
+const CACHE = "starfall-v028";
 const PRECACHE = ["./"];
 
 self.addEventListener("install", (event) => {
