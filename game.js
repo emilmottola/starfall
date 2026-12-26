@@ -17,7 +17,7 @@ const hudCoresEl = document.getElementById('hud-cores');
 const hudTrackEl = document.getElementById('hud-track');
 let stars = [];
 let run = null;
-const VERSION = 'v0.30';
+const VERSION = 'v0.31';
 let hudBtnsBottom = 0;
 let expandedInfoKey = null;
 let lastHudSig = "";
@@ -1635,6 +1635,10 @@ function drawEnemy(c, e, tt) {
         drawSprHit(c, _bim, 144, 144, flash);
       } else if (e.btype === "tempest") {
         drawSprHit(c, _bim, 146, 146, flash);
+        if (e.bayGlow > 0) {
+          c.fillStyle = "rgba(255,190,90," + (0.75 * Math.min(1, e.bayGlow)).toFixed(2) + ")";
+          c.fillRect(-40, -6, 14, 18); c.fillRect(26, -6, 14, 18);
+        }
         const glow = 0.6 + 0.4 * Math.sin(tt * 9);
         c.fillStyle = "rgba(255,95,155," + (0.45 * glow).toFixed(2) + ")";
         c.beginPath(); c.arc(0, 4, 10, 0, TAU); c.fill();
@@ -2440,15 +2444,15 @@ function drawAlly(c, a, tt) {
   };
   const desiredMusic = () => {
     if (!save || save.musicMuted || document.hidden || musicSuspended) return null;
-    if (mode === "play" && run) {
+    if ((mode === "play" || mode === "pause") && run && !run.dead) {
       if (run.enemies && run.enemies.some(vexAlive)) return "vex";
       if (run.boss) {
         const secIdx = Math.max(0, Math.round((run.wave || SECTOR_WAVES) / SECTOR_WAVES) - 1);
         return (secIdx % 2 === 1) ? "wave7" : "boss";
       }
       if ((run.wave || 1) <= 2 && !run.mini) {
-        // v0.26.1: ambient_5 is too chill for combat — early waves rotate ambient_1..4 only (ambient_5 stays on menu/hangar/draft).
-        return "ambient" + ((((run.wave || 1) - 1 + ambientIdx) % 4) + 1);
+        // v0.31: no ambient tracks in combat — early waves use the action stage tracks.
+        return (run.wave || 1) <= 1 ? "wave1" : "wave2";
       }
       const wIdx = Math.max(0, (run.wave || 1) - 3);
       return WAVE_TRACKS[wIdx % WAVE_TRACKS.length]; // v0.24: rotate across all 7 stage tracks
@@ -3346,6 +3350,9 @@ function drawAlly(c, a, tt) {
     e.miniPopT = 0.7;
     run2.mini = e;
     run2.st.rivalDefeats++;
+    // v0.31: Vex kills exit killEnemy early via beginVexDefeat, so credit the "Defeat Vex" contract here.
+    recordContract("vex", 1);
+    syncProgression(run2, false);
     const vKeys = (e.vl || 1) >= 4 ? 2 : 1;
     dropKey(run2, e.x, e.y, vKeys);
     dropScrap(run2, e.x, e.y, 22 + Math.round((e.vl || 1) * 5));
@@ -3581,6 +3588,12 @@ function drawAlly(c, a, tt) {
       run2.boss = null;
       run2.tele = [];
       for (const o of run2.enemies) if (o.kind === "turret") { o.hp = 0; o.wreck = false; }
+      if (e.btype === "tempest") {
+        for (const o of run2.enemies) {
+          if (o.squad && o.hp > 0) { o.hp = 0; burst(run2, o.x, o.y, "#ff8fb0", 8, 130, 0.35, 3); }
+        }
+        run2.eshots = run2.eshots.filter((sh) => !sh.squadShot);
+      }
       const keyCount = 1 + (e.mk >= 2 ? 1 : 0) + (save.tech.salvage > 0 && Math.random() < 0.3 * save.tech.salvage ? 1 : 0);
       dropKey(run2, e.x, e.y, keyCount);
       pop(run2, e.x, e.y - 20, "+" + keyCount + " ⚷", "#ffd24c", 14);
@@ -4472,8 +4485,8 @@ function drawAlly(c, a, tt) {
       if (tl.track && tl.t > tl.lock) tl.ang = aim(run2, tl.x, tl.y);
       if (tl.t <= 0 && !tl.fired) {
         tl.fired = true;
-        if (tl.sweep) {
-          // sweep beam is handled by the boss
+        if (tl.sweep || tl.railWarn) {
+          // sweep beam / v0.31 deck-rail warning: visual only, the salvo is fired by the carrier
         } else if (tl.lance) {
           // fast piercing lance: a burst of quick bolts along the sightline
           for (let k = 0; k < 3; k++) run2.eshots.push({ x: tl.x, y: tl.y, vx: Math.cos(tl.ang) * (620 + k * 40) * diffOf().shot, vy: Math.sin(tl.ang) * (620 + k * 40) * diffOf().shot, r: 6, dmg: 20 });
@@ -4488,14 +4501,14 @@ function drawAlly(c, a, tt) {
     hive: ["", "PHASE 2 \u2014 STRAFE DASH & SPORE WALL", "PHASE 3 \u2014 SWARM OVERLOAD"],
     prism: ["", "PHASE 2 \u2014 ROTATING PRISM WHEEL", "PHASE 3 \u2014 CRYSTAL OVERLOAD"],
     leviathan: ["", "PHASE 2 \u2014 PLASMA CURTAIN GATES", "PHASE 3 \u2014 SINGULARITY OVERLOAD"],
-    tempest: ["", "PHASE 2 \u2014 WING-BLADES & MISSILES", "PHASE 3 \u2014 VALKYRIE OVERLOAD"]
+    tempest: ["", "PHASE 2 \u2014 PINCER SQUADRONS, WING-BLADES & MISSILES", "PHASE 3 \u2014 VALKYRIE OVERLOAD"]
   };
   const PHASE_SUB = {
     dread: ["", "Left pod unlocked — destroy it to stop the sweep beam", "Alternating sweep, mortars & broadsides"],
     hive: ["", "Shoot gaps in spore walls; weave between aimed needles", "Bio-helix bursts + dashes + swarm pods"],
     prism: ["", "Stay inside the wide rotating safe corridors", "4-arm prism wheel & twin cross-lances"],
     leviathan: ["", "Thread the wide curtain gates; shoot void mines", "Offset gravity wells & alternating curtains"],
-    tempest: ["", "Shoot down tracking missiles; use the center or outer lanes", "Escort wings, blade corridors & missiles"]
+    tempest: ["Squadrons launch from the glowing bays \u2014 thin them out, dodge the deck rails", "Shoot down tracking missiles; slip through the deck-rail gap", "Squadrons, deck rails, blade corridors & missiles"]
   };
   const mortar = (run2, x, y, tx, ty, t, fromPod) => { run2.mortars.push({ x, y, sx: x, sy: y, tx, ty, t, T: t, fromPod: !!fromPod }); };
   const spawnEMissile = (run2, x, y, ang, spd, dmg) => {
@@ -4862,6 +4875,81 @@ function drawAlly(c, a, tt) {
     for (const pl of run2.pdLines) pl.t -= dt;
     run2.pdLines = run2.pdLines.filter((pl) => pl.t > 0);
   };
+  // v0.31 Tempest Carrier squadrons: concerted formations launched from the hangar bays.
+  const SQUAD_FORMS = {
+    v: [[0, 34], [-36, 12], [36, 12], [-72, -10], [72, -10]],
+    pincer: [[-104, 26], [-70, 4], [70, 4], [104, 26]],
+    line: [[-78, 8], [-26, 8], [26, 8], [78, 8]]
+  };
+  const squadAliveCount = (run2) => run2.enemies.filter((o) => o.squad && o.hp > 0).length;
+  const launchCarrierSquadron = (run2, b, phase) => {
+    const cap = phase === 3 ? 8 : phase === 2 ? 8 : 5;
+    b.sqSeq = (b.sqSeq || 0) + 1;
+    const names = phase === 1 ? ["v", "line", "v"] : ["pincer", "v", "line"];
+    const form = names[b.sqSeq % names.length];
+    const slots = SQUAD_FORMS[form];
+    if (squadAliveCount(run2) + slots.length > cap) return false;
+    b.squadId = (b.squadId || 0) + 1;
+    const anchorX = form === "pincer" ? run2.w * 0.5 : clamp(b.x, 110, run2.w - 110);
+    slots.forEach((sl, i) => {
+      const side = sl[0] < 0 ? -1 : sl[0] > 0 ? 1 : (i % 2 ? 1 : -1);
+      const sc = mkEnemy(run2, "sdrone", b.x + side * 40, b.y + 16, 0);
+      sc.squad = true; sc.squadBoss = b; sc.squadId = b.squadId; sc.form = form;
+      sc.slotOx = sl[0]; sc.slotOy = sl[1]; sc.side = side;
+      sc.anchorX = anchorX; sc.squadAge = 0; sc.warpIn = 0.85; sc.sqFire = 1.6 + i * 0.05;
+      sc.hp = Math.round(sc.hp * 0.85); sc.maxHp = sc.hp;
+      run2.enemies.push(sc);
+      burst(run2, sc.x, sc.y, "#ff8fb0", 4, 80, 0.25, 2.4);
+    });
+    b.bayGlow = 0.9;
+    pop(run2, b.x, b.y + 58, form === "v" ? "SQUADRON LAUNCH" : form === "pincer" ? "PINCER WINGS" : "ESCORT LINE", "#ff8fb0", 12);
+    sfx("sawtooth", 240, 620, 0.22, 0.05);
+    return true;
+  };
+  const fireSquadronVolley = (run2, b, phase) => {
+    const live = run2.enemies.filter((o) => o.squad && o.hp > 0 && !(o.warpIn > 0) && !o.squadExit && o.y > 20 && o.y < run2.h * 0.7);
+    if (!live.length) return;
+    b.sqVolley = (b.sqVolley || 0) + 1;
+    const pat = b.sqVolley % 3;
+    const spd = eShotSpd(run2, 196);
+    // Shared aim snapshot keeps the fan coherent; the +/-0.2 rad gap around the aim line stays open.
+    for (const o of live) {
+      if (pat === 0) {
+        const a = aim(run2, o.x, o.y);
+        for (const k of [-1, 1]) eShoot(run2, o.x, o.y + 10, a + k * 0.24, spd, 10, { squadShot: true });
+      } else if (pat === 1) {
+        // Alternating chevrons: left craft sweep right-down, right craft sweep left-down, crossing below with lanes between.
+        const dir = o.side || 1;
+        eShoot(run2, o.x, o.y + 10, Math.PI / 2 - dir * 0.34, spd * 0.92, 10, { squadShot: true });
+        if (phase >= 2) eShoot(run2, o.x, o.y + 10, Math.PI / 2 - dir * 0.12, spd * 0.92, 10, { squadShot: true });
+      } else {
+        // Curtain: straight-down shots from each craft, gaps sit between formation slots.
+        eShoot(run2, o.x, o.y + 10, Math.PI / 2, spd * 0.86, 10, { squadShot: true });
+        if (phase === 3) eShoot(run2, o.x, o.y + 10, Math.PI / 2 + (o.side || 1) * 0.2, spd * 0.8, 10, { squadShot: true });
+      }
+    }
+    if (run2.parts.length < 90) for (const o of live) run2.parts.push({ x: o.x, y: o.y + 10, vx: 0, vy: 0, life: 0.18, max: 0.18, size: 16, color: "#ffb3c8", kind: "ring" });
+  };
+  const updateSquadronCraft = (run2, e, edt) => {
+    const b = e.squadBoss;
+    e.squadAge = (e.squadAge || 0) + edt;
+    if (!b || b.hp <= 0 || run2.boss !== b) {
+      e.squadExit = true;
+    }
+    if (e.squadExit || e.squadAge > 11.5) {
+      e.squadExit = true;
+      e.y += 190 * edt;
+      e.x += (e.side || 1) * 40 * edt;
+      if (e.y > run2.h + 40) e.hp = 0;
+      return;
+    }
+    const ax = clamp((e.anchorX || run2.w * 0.5) + Math.sin(e.squadAge * 0.7 + e.squadId) * 26, 100, run2.w - 100);
+    const tx = clamp(ax + e.slotOx, 20, run2.w - 20);
+    const ty = clamp(b.y + 78 + e.slotOy + Math.sin(e.squadAge * 1.6) * 6, 60, run2.h * 0.46);
+    const k = Math.min(1, edt * (e.warpIn > 0 ? 3.2 : 4.4));
+    e.x += (tx - e.x) * k;
+    e.y += (ty - e.y) * k;
+  };
   const updateBoss = (run2, b, dt) => {
     if (b.phaseArmorT > 0) b.phaseArmorT = Math.max(0, b.phaseArmorT - dt);
     const frac = b.hp / b.maxHp;
@@ -4888,6 +4976,7 @@ function drawAlly(c, a, tt) {
       run2.bannerSub = PHASE_SUB[b.btype][phase - 1];
       run2.bannerT = 2.2;
       run2.tele = []; run2.rotBeams = [];
+      b.railPending = null;
       b.fire = 1.1; b.fire2 = 1.6; b.fire3 = 2.0; b.fire4 = 2.2; b.sweepT = 0; b.sweeping = false; b.burstLeft = 0; b.seq = 0;
       run2.teleCd = 1.3;
       if (b.btype === "dread" && phase >= 2) {
@@ -5337,12 +5426,13 @@ function drawAlly(c, a, tt) {
       }
 
     } else {
-      // Boss 5: Tempest Carrier — Diagonal Storm-Charge Sweeps + Figure-8 Wing Strafes
+      // Boss 4 (v0.31): Tempest Carrier — hangar squadrons in formation, patterned squadron volleys,
+      // deck rail salvos (P1/P2), plus wing-blades & missiles (P2) and storm sweeps.
+      if (b.bayGlow > 0) b.bayGlow = Math.max(0, b.bayGlow - dt);
       b.stormCd = (b.stormCd === undefined ? 6.5 : b.stormCd) - dt;
       if (!b.stormSweep && b.stormCd <= 0) {
         b.stormSweep = true; b.stormT = 0; b.stormDir = b.x < run2.w * 0.5 ? 1 : -1;
         b.stormCd = phase === 3 ? 6.2 : 8.0;
-        /* quiet */
       }
       if (b.stormSweep) {
         b.stormT += dt;
@@ -5359,21 +5449,64 @@ function drawAlly(c, a, tt) {
         b.x += (tx5 - b.x) * Math.min(1, dt * 4.2);
         b.y += (ty5 - b.y) * Math.min(1, dt * 3.8);
       }
+      // Squadron launches (telegraphed by bay glow) in every phase; bounded active count.
+      b.sqLaunchCd = (b.sqLaunchCd === undefined ? 1.4 : b.sqLaunchCd) - dt;
+      if (b.sqTele > 0) {
+        b.sqTele -= dt;
+        b.bayGlow = Math.max(b.bayGlow || 0, 0.35 + 0.65 * Math.abs(Math.sin(b.sqTele * 14)));
+        if (b.sqTele <= 0) {
+          launchCarrierSquadron(run2, b, phase);
+          b.sqLaunchCd = (phase === 3 ? 6.4 : phase === 2 ? 7.0 : 7.6) * mkCad;
+        }
+      } else if (b.sqLaunchCd <= 0) {
+        b.sqTele = 0.85;
+        b.sqLaunchCd = 99;
+      }
+      // Synchronized squadron volleys, offset from the carrier's own salvos.
+      if (squadAliveCount(run2) > 0) {
+        b.sqVolleyT = (b.sqVolleyT === undefined ? 2.4 : b.sqVolleyT) - dt / diffOf().fire;
+        if (b.sqVolleyT <= 0) {
+          b.sqVolleyT = (phase === 3 ? 1.55 : phase === 2 ? 1.8 : 2.05) * mkCad;
+          fireSquadronVolley(run2, b, phase);
+        }
+      }
+      // Deck rail salvos: telegraphed vertical lanes with one wide safe gap (P1 & P2, both in P3).
+      b.railCd = (b.railCd === undefined ? 3.2 : b.railCd) - dt / diffOf().fire;
+      if (b.railPending) {
+        b.railPending.t -= dt;
+        if (b.railPending.t <= 0) {
+          const rp = b.railPending; b.railPending = null;
+          for (const lx of rp.lanes) {
+            for (let q = 0; q < 3; q++) eShoot(run2, lx, b.y + 26 - q * 34, Math.PI / 2, spd * 0.9, 11);
+          }
+          sfx("sawtooth", 700, 220, 0.16, 0.05);
+        }
+      } else if (b.railCd <= 0) {
+        b.railCd = (phase === 3 ? 3.6 : phase === 2 ? 4.2 : 4.6) * mkCad;
+        const cols = 7;
+        const gapW = phase === 3 ? 2 : 2;
+        let gap = Math.floor(rnd(0, cols - gapW + 0.99));
+        if (typeof b.railGap === "number" && Math.abs(gap - b.railGap) < 2) gap = b.railGap <= (cols - gapW) / 2 ? Math.min(cols - gapW, b.railGap + 2) : Math.max(0, b.railGap - 2);
+        b.railGap = gap;
+        const lanes = [];
+        for (let k = 0; k < cols; k++) {
+          if (k >= gap && k < gap + gapW) continue;
+          const lx = 26 + k * ((run2.w - 52) / (cols - 1));
+          lanes.push(lx);
+          run2.tele.push({ x: lx, y: 0, ang: Math.PI / 2, w: 16, t: 0.95, lock: 0.25, track: false, lance: false, railWarn: true });
+        }
+        b.railPending = { lanes, t: 0.95 };
+        pop(run2, b.x, b.y + 52, "DECK RAILS", "#ffd24c", 11);
+      }
       if (useP1) {
         b.fire -= dt / diffOf().fire;
         if (b.fire <= 0) {
-          b.fire = 1.55 * fast;
+          b.fire = 1.7 * fast;
           // Twin-wing sweeping chevrons leaving clean center & outer dodge lanes
           for (const sd of [-1, 1]) {
             const ox = sd * 44;
             for (let k = -1; k <= 1; k++) eShoot(run2, b.x + ox, b.y + 18, Math.PI / 2 + sd * 0.16 + k * 0.14, spd * 0.92, 11);
           }
-        }
-        b.fire4 = (b.fire4 || 1.8) - dt;
-        if (b.fire4 <= 0 && run2.enemies.length < 12) {
-          b.fire4 = 5.2 * mkCad;
-          for (const sd of [-1, 1]) { const sc = mkEnemy(run2, "sdrone", b.x + sd * 46, b.y + 18, sd * 55); run2.enemies.push(sc); }
-          /* quiet */
         }
       }
       if (useP2) {
@@ -5384,17 +5517,14 @@ function drawAlly(c, a, tt) {
           if (b.seq % 2 === 1) {
             b.fire2 = (phase === 3 ? 2.4 : 2.9) * mkCad;
             for (const sd of [-1, 1]) spawnEMissile(run2, b.x + sd * 40, b.y + 16, Math.PI / 2 + sd * 0.45, 195 * mkb, 16);
-            /* quiet */
           } else {
             b.fire2 = (phase === 3 ? 2.5 : 3.0) * mkCad;
-            // Telegraphed chained lightning strike corridors
             const lanes = phase === 3 || oc ? 3 : 2;
             const baseX = clamp(run2.px + rnd(-30, 30), 60, run2.w - 60);
             for (let li = 0; li < lanes; li++) {
               const lx = clamp(baseX + (li - (lanes - 1) / 2) * 96, 36, run2.w - 36);
               run2.tele.push({ x: lx, y: 0, ang: Math.PI / 2, w: 22, t: 1.05, lock: 0.25, track: false, lance: true });
             }
-            /* quiet */
             sfx("sine", 1100, 1800, 0.35, 0.06);
             const a = clamp(aim(run2, b.x, b.y), Math.PI / 2 - 0.35, Math.PI / 2 + 0.35);
             for (const ox of [-46, 46]) run2.tele.push({ x: b.x + ox, y: b.y + 20, ox, oy: 20, follow: b, ang: a, w: 15, t: 1.05, lock: 0.35, track: true, lance: true });
@@ -6486,6 +6616,8 @@ function drawAlly(c, a, tt) {
       }
       if (e.warpIn > 0) e.warpIn = Math.max(0, e.warpIn - dt);
       const edt = e.chillT > 0 ? dt * 0.65 : dt;
+      // v0.31: Tempest Carrier squadron craft fly in synchronized formation and fire patterned volleys
+      if (e.squad) { updateSquadronCraft(run2, e, edt); continue; }
       // v0.23: Hero Escort Wingmen smoothly hold tight formation alongside their Hero Commander
       if (e.escortOf) {
         if (e.escortOf.hp > 0) {
@@ -9782,7 +9914,6 @@ function drawAlly(c, a, tt) {
       topBar.appendChild(h("span", "verbadge", VERSION));
       ht.appendChild(topBar);
       ht.appendChild(h("div", "h1 big", "Starfall"));
-      ht.appendChild(h("p", "sub", VERSION + " playtest · vertical roguelite shooter"));
       head.appendChild(ht);
       const hBtns = h("div", "row tiny-gap");
       hBtns.appendChild(makeTrackPill());
@@ -9797,7 +9928,10 @@ function drawAlly(c, a, tt) {
       const htTel = button("📈 Telemetry", "mini ach-tab" + (hangarTab === "telemetry" ? " active" : ""), () => { hangarTab = "telemetry"; telResetArm = false; renderUI(); });
       hTabs.appendChild(htMain);
       hTabs.appendChild(htTel);
-      inner.appendChild(hTabs);
+      // v0.31 progressive disclosure: telemetry appears once a run has been flown.
+      const hgRuns = (save.stats && save.stats.runs) || 0;
+      if (hgRuns >= 1) inner.appendChild(hTabs);
+      else if (hangarTab === "telemetry") hangarTab = "hangar";
       if (hangarTab === "telemetry") {
         const tel = loadTelemetry();
         const totalRuns = Object.values(tel.runsByShip || {}).reduce((a, b) => a + (b || 0), 0);
@@ -9894,9 +10028,11 @@ function drawAlly(c, a, tt) {
         const c = h("div", "card stat-card" + (m[2] ? " " + m[2] : "")); c.appendChild(h("div", "tiny", m[0])); c.appendChild(h("div", "statv", m[1])); stats.appendChild(c);
       });
       inner.appendChild(stats);
-      inner.appendChild(h("div", "section", "Choose your ship"));
+      const ownedShips = SHIP_IDS.filter((id) => save.unlocks && save.unlocks[id]);
+      if (ownedShips.length > 1) inner.appendChild(h("div", "section", "Choose your ship"));
       const ships = h("div", "stack small-gap");
-      SHIP_IDS.forEach((id) => {
+      // v0.31: ships unlock via lifetime milestones, so locked hulls stay hidden until earned.
+      ownedShips.forEach((id) => {
         const s = SHIPS[id];
         const unlocked = !!(save.unlocks && save.unlocks[id]);
         const sel = unlocked && save.ship === id;
@@ -9939,7 +10075,9 @@ function drawAlly(c, a, tt) {
         ships.appendChild(b);
       });
       inner.appendChild(ships);
-      if (save.contracts && save.contracts.length) {
+      const hgContractProg = Array.isArray(save.contracts) && save.contracts.some((ct) => ct && (ct.done || (ct.progress || 0) > 0));
+      const showContracts = hgRuns >= 1 || (save.bestWave || 0) >= 4 || hgContractProg || totalContractsDone(save) > 0;
+      if (showContracts && save.contracts && save.contracts.length) {
         const doneH = save.contracts.filter((x) => x && x.done).length;
         inner.appendChild(h("div", "section", "Mission Contracts (3 per run · " + doneH + "/3 done)"));
         const cbox = h("div", "stack small-gap");
@@ -9978,6 +10116,8 @@ function drawAlly(c, a, tt) {
       diffWrap.appendChild(h("div", "tiny diffblurb", DIFFS[curDiff].blurb));
       inner.appendChild(diffWrap);
       // v0.22 Effect-Based Threat Protocol Panel (NO Sector Drop-In)
+      // v0.31: hidden until Threat unlocks (first boss / Wave 5) or Star Cores are discovered.
+      const showThreatPanel = threatUnlocked(save) || coresDiscovered(save) || (Array.isArray(save.threatMods) && save.threatMods.length > 0);
       const tWrap = h("div", "card threatwrap");
       const tUnlocked = threatUnlocked(save);
       const tActive = activeThreatMods(save);
@@ -10011,10 +10151,10 @@ function drawAlly(c, a, tt) {
         }
         tWrap.appendChild(tGrid);
       }
-      inner.appendChild(tWrap);
+      if (showThreatPanel) inner.appendChild(tWrap);
       const acts = h("div", "stack small-gap mt");
       const fb = FEATURED_BONUSES[(save.featuredBonus || 0) % FEATURED_BONUSES.length];
-      if (fb) acts.appendChild(h("div", "featuredpill", "✦ Run Bonus: " + fb.title));
+      if (fb && hgRuns >= 1) acts.appendChild(h("div", "featuredpill", "✦ Run Bonus: " + fb.title));
       const savedH = loadSavedRun();
       if (savedH) {
         const cb = button("", "primary continuebtn", continueRun);
@@ -10023,11 +10163,12 @@ function drawAlly(c, a, tt) {
         acts.appendChild(cb);
       }
       acts.appendChild(button(savedH ? "Launch New Run" : "Launch", savedH ? "" : "primary", launch));
-      acts.appendChild(techButton(false));
+      const hgTechRanks = totalTechRanksOf(save);
+      if (hgRuns >= 1 || (save.scrap || 0) > 0 || (save.keys || 0) > 0 || hgTechRanks > 0) acts.appendChild(techButton(false));
       const achDone = ACHIEVEMENTS.filter((a) => save.achievements && save.achievements[a.id]).length;
-      acts.appendChild(button("🏆 Achievements (" + achDone + "/" + ACHIEVEMENTS.length + ")", "achbtn", () => setMode("ach")));
-      acts.appendChild(button("📊 Career Stats", "careerbtn", () => { statsBack = "hangar"; setMode("stats"); }));
-      acts.appendChild(button("📜 Play History", "histbtn", () => { historyBack = "hangar"; setMode("history"); }));
+      if (achDone >= 1 || hgRuns >= 2) acts.appendChild(button("🏆 Achievements (" + achDone + "/" + ACHIEVEMENTS.length + ")", "achbtn", () => setMode("ach")));
+      if (hgRuns >= 1) acts.appendChild(button("📊 Career Stats", "careerbtn", () => { statsBack = "hangar"; setMode("stats"); }));
+      if (hgRuns >= 1) acts.appendChild(button("📜 Play History", "histbtn", () => { historyBack = "hangar"; setMode("history"); }));
       if (save.refundNotice && (save.refundNotice.scrap > 0 || save.refundNotice.keys > 0)) {
         const rn = h("div", "card refund");
         rn.appendChild(h("div", "cardtitle", "Tech Tree expanded in v0.6"));
@@ -10038,9 +10179,9 @@ function drawAlly(c, a, tt) {
       const sid = save.ship;
       const sigName = SHIPS[sid] && SIGNATURES[SHIPS[sid].sig] ? SIGNATURES[SHIPS[sid].sig].name : "Signature";
       const slotsInfo = h("div", "tiny slotsline", "Slots: 1 Primary \u00B7 1 Signature \u00B7 2 Aux \u00B7 1 Core. Starts with " + (sid === "bastion" ? "Scatter Burst" : sid === "phantom" ? "Piercing Rail" : "Pulse Repeater") + " + " + sigName + " Lv 1.");
-      acts.appendChild(slotsInfo);
+      if (hgRuns >= 1) acts.appendChild(slotsInfo);
       inner.appendChild(acts);
-      inner.appendChild(h("p", "tiny mt", "Drag to fly · auto-fire · defeat Bosses & Vex for Keys."));
+      inner.appendChild(h("p", "tiny mt", "Drag to fly · auto-fire"));
       ui.appendChild(o);
     }
     if (mode === "ach") {
